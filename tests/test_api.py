@@ -32,3 +32,17 @@ class ApiTests(IsolatedAsyncioTestCase):
     async def test_no_unknown_or_mutable_cases(self):
         self.assertEqual((await self.client.get("/api/cases/missing")).status_code, 404)
         self.assertEqual((await self.client.put("/api/cases/WIRE-101")).status_code, 405)
+
+    async def test_open_cited_text_for_each_edition(self):
+        for day, version in [("2026-11-30", 1), ("2026-12-01", 2)]:
+            edition = (await self.client.get("/api/policies", params={"as_of": day})).json()
+            self.assertEqual(edition["version"], version)
+            for clause in edition["clauses"]:
+                url = f"/api/policies/{version}/{clause['code']}"
+                self.assertEqual((await self.client.get(url)).json(), clause)
+
+    async def test_missing_evidence_never_uses_latest(self):
+        for url, expected in [("?as_of=2025-10-11", 404), ("?as_of=bad", 422),
+                              ("/99/W01", 404), ("/1/W99", 404)]:
+            self.assertEqual((await self.client.get("/api/policies" + url)).status_code,
+                             expected)
