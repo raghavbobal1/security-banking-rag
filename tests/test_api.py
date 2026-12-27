@@ -46,3 +46,13 @@ class ApiTests(IsolatedAsyncioTestCase):
                               ("/99/W01", 404), ("/1/W99", 404)]:
             self.assertEqual((await self.client.get("/api/policies" + url)).status_code,
                              expected)
+
+    async def test_preview_switches_case_and_links_source(self):
+        first = (await self.client.get("/")).text
+        self.assertIn("CAD 9,999.00", first)
+        self.assertIn('href="/api/policies/2/W01"', first)
+        changed = (await self.client.get("/?case_id=WIRE-103")).text
+        self.assertIn("Instructions changed: Yes", changed)
+        self.assertIn("CAD 4,200.00", changed)
+        self.assertNotIn("CAD 9,999.00", changed)
+        self.assertEqual((await self.client.get("/?case_id=unknown")).status_code, 404)

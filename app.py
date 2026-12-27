@@ -3,6 +3,7 @@
 from datetime import date
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 
 from cases import CASES, WireCase
 from handbook import EDITIONS, Clause, Edition, effective_on
@@ -50,3 +51,49 @@ def source_clause(version: int, code: str) -> Clause:
                 if clause.code == code:
                     return clause
     raise HTTPException(404, "Unknown policy citation")
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def preview(case_id: str = "WIRE-101"):
+    """Read-only specimen viewer. No control decisions are made here."""
+    from html import escape
+
+    case = case_detail(case_id)
+    edition = policy_on(case.review_date)
+    links = "".join(
+        f'<a href="/?case_id={row.case_id}" aria-current="{str(row == case).lower()}">'
+        f'{row.case_id} · {escape(row.purpose)}</a>'
+        for row in CASES
+    )
+    clauses = "".join(
+        f'<article><a href="/api/policies/{edition.version}/{c.code}">{c.code}</a>'
+        f' <strong>{escape(c.title)}</strong><p>{escape(c.text)}</p></article>'
+        for c in edition.clauses
+    )
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Desk | {case.case_id}</title>
+<style>
+body {{margin:0;background:#f3f6f2;color:#153432;font:16px/1.55 system-ui}}
+main {{max-width:900px;margin:auto;padding:clamp(15px,4vw,40px)}}
+header {{display:flex;justify-content:space-between;align-items:center;gap:12px}}
+nav {{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}}
+a {{color:#075854;text-underline-offset:3px}}
+nav a,article {{padding:15px;border:1px solid #c6d4ce;background:white;border-radius:10px}}
+nav a {{text-decoration:none;font-size:14px}}
+nav a:hover,nav a[aria-current=true] {{background:#dbf6b7;border-color:#417158}}
+a:focus-visible {{outline:3px solid #8351c7;outline-offset:3px}}
+section {{margin:20px 0;background:#103f3b;color:white;padding:24px;border-radius:14px}}
+section small {{color:#d8f7aa}} h2 {{font-size:clamp(28px,5vw,42px);margin:7px 0}}
+article {{margin:10px 0}} p {{margin:6px 0}} small {{font:14px monospace}}
+</style><main>
+<header><h1>Policy Desk</h1><small>Fictional data only</small></header>
+<nav aria-label="Sample wires">{links}</nav>
+<section><small>{case.case_id} / {escape(case.purpose)}</small>
+<h2>CAD {case.amount:,.2f}</h2>
+<p>Creator: {escape(case.creator)} · Reviewer: {escape(case.reviewer or 'Unassigned')}</p>
+<p>Instructions changed: {'Yes' if case.instructions_changed else 'No'}</p></section>
+<h3>Policy in force on {case.review_date} · v{edition.version}</h3>
+<p>All clauses are shown for reference. No automated decision has been made.</p>
+{clauses}<a href="/docs">Explore the API</a></main></html>"""
