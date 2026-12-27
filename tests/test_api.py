@@ -16,3 +16,19 @@ class ApiTests(IsolatedAsyncioTestCase):
         response = await self.client.get("/health")
         self.assertEqual(response.json(), {"status": "ok", "mode": "simulation"})
         self.assertEqual((await self.client.post("/health")).status_code, 405)
+
+    async def test_case_details_round_trip(self):
+        rows = (await self.client.get("/api/cases")).json()
+        by_id = {row["case_id"]: row for row in rows}
+        self.assertEqual(len(rows), len(by_id))
+        self.assertEqual(by_id["WIRE-101"]["amount"], "9999.00")
+        self.assertEqual(by_id["WIRE-102"]["amount"], "10000.00")
+        self.assertTrue(by_id["WIRE-103"]["instructions_changed"])
+        self.assertEqual(by_id["WIRE-104"]["creator"], by_id["WIRE-104"]["reviewer"])
+        for key, row in by_id.items():
+            self.assertEqual(row["currency"], "CAD")
+            self.assertEqual((await self.client.get("/api/cases/" + key)).json(), row)
+
+    async def test_no_unknown_or_mutable_cases(self):
+        self.assertEqual((await self.client.get("/api/cases/missing")).status_code, 404)
+        self.assertEqual((await self.client.put("/api/cases/WIRE-101")).status_code, 405)
