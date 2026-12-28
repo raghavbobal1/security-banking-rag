@@ -1,10 +1,16 @@
 """Fixed examples for comparing amount, beneficiary and reviewer controls."""
 
+import re
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+# Accept the plain and comma-grouped values shown in the demo, never a float.
+CAD_INPUT = re.compile(r"(?:[0-9]{1,10}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3})(?:\.[0-9]{1,2})?")
+ActorId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,30}$")]
 
 
 class WireCase(BaseModel):
@@ -15,10 +21,29 @@ class WireCase(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     currency: Literal["CAD"] = "CAD"
     review_date: date = date(2026, 12, 27)
-    creator: str = "maker-01"
-    reviewer: str | None = None
+    creator: ActorId = "maker-01"
+    reviewer: ActorId | None = None
     instructions_changed: bool = False
     independently_verified: bool = False
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def exact_amount(cls, value: object) -> Decimal:
+        if isinstance(value, Decimal):
+            return value
+        if not isinstance(value, str) or not CAD_INPUT.fullmatch(value):
+            raise ValueError("Enter a CAD amount with at most two decimal places")
+        return Decimal(value.replace(",", ""))
+
+    @field_validator("amount")
+    @classmethod
+    def as_cents(cls, value: Decimal) -> Decimal:
+        # Field validation has already rejected amounts with fractional cents.
+        return value.quantize(Decimal("0.01"))
+
+    def with_amount(self, amount: str) -> "WireCase":
+        """Validate an edit without changing the sample or bypassing validators."""
+        return WireCase.model_validate({**self.model_dump(), "amount": amount})
 
 
 CASES = (
