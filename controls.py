@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -36,7 +37,10 @@ def rules_on(day: date) -> tuple[Edition, Decimal]:
     start, limit = LIMITS[edition.version]
     wording = f"A wire of CAD {limit:,.2f} or more requires a second authorized reviewer."
     evidence = {c.code: c.text for c in edition.clauses}
-    if start != edition.effective or evidence.get("W01") != wording:
+    expected = max((version for version, (since, _) in LIMITS.items() if since <= day),
+                   default=None)
+    if (edition.version != expected or start != edition.effective
+            or evidence.get("W01") != wording or not {"W02", "W03"} <= evidence.keys()):
         raise PolicyUnavailable("Review rule and handbook disagree")
     return edition, limit
 
@@ -79,3 +83,55 @@ def check_reviewer(case: WireCase) -> Finding:
     else:
         reason = "The reviewer and creator have different IDs."
     return Finding(code="W03", triggered=conflict, reason=reason)
+
+
+class Outcome(StrEnum):
+    BLOCK_SELF_REVIEW = "Block self-review"
+    VERIFY_INSTRUCTIONS = "Verify changed instructions"
+    RESTART_REVIEW = "Restart review"
+    SECOND_REVIEW = "Second reviewer required"
+    STANDARD_REVIEW = "Standard review"
+
+
+class Review(BaseModel):
+    """The immediate next step plus every applicable control, never an approval."""
+
+    model_config = ConfigDict(frozen=True)
+
+    case_id: str
+    amount: Decimal
+    review_date: date
+    policy_version: int
+    policy_effective: date
+    threshold: Decimal
+    outcome: Outcome
+    findings: tuple[Finding, ...]
+
+
+def evaluate(case: WireCase) -> Review:
+    edition, limit = rules_on(case.review_date)
+    amount = check_amount(case, limit)
+    instructions = check_instructions(case)
+    reviewer = check_reviewer(case)
+
+    # Pick one next step for the queue without discarding concurrent findings.
+    if reviewer.triggered:
+        outcome = Outcome.BLOCK_SELF_REVIEW
+    elif instructions.triggered:
+        outcome = (Outcome.RESTART_REVIEW if case.independently_verified
+                   else Outcome.VERIFY_INSTRUCTIONS)
+    elif amount.triggered:
+        outcome = Outcome.SECOND_REVIEW
+    else:
+        outcome = Outcome.STANDARD_REVIEW
+
+    return Review(
+        case_id=case.case_id,
+        amount=case.amount,
+        review_date=case.review_date,
+        policy_version=edition.version,
+        policy_effective=edition.effective,
+        threshold=limit,
+        outcome=outcome,
+        findings=(amount, instructions, reviewer),
+    )
