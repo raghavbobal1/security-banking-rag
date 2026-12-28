@@ -91,3 +91,32 @@ class ApiTests(IsolatedAsyncioTestCase):
             response = await self.client.get("/api/cases/WIRE-101/review")
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("outcome", response.json())
+
+    async def test_edit_and_reset_from_the_viewer(self):
+        import html
+        import re
+
+        home = (await self.client.get("/")).text
+        self.assertIn("Standard review", home)
+        self.assertIn('name="amount"', home)
+        preset = re.search(r'href="([^"]+)">Try CAD 10,000.00', home)
+        changed = (await self.client.get(html.unescape(preset[1]))).text
+        self.assertIn("Second reviewer required", changed)
+        self.assertIn("Read policy W01", changed)
+        self.assertIn("CAD 10,000.00", changed)
+        reset = re.search(r'href="([^"]+)">Reset wire', changed)
+        self.assertEqual((await self.client.get(reset[1])).text, home)
+
+    async def test_viewer_surfaces_non_amount_controls(self):
+        changed = (await self.client.get("/?case_id=WIRE-103&amount=0.01")).text
+        self.assertIn("Verify changed instructions", changed)
+        conflict = (await self.client.get("/?case_id=WIRE-104&amount=1")).text
+        self.assertIn("Block self-review", conflict)
+
+    async def test_invalid_edits_never_show_a_stale_result_or_echo_markup(self):
+        for params in [dict(amount="<script>bad()</script>"), [("amount", "1"), ("amount", "2")]]:
+            response = await self.client.get("/", params=params)
+            self.assertEqual(response.status_code, 422)
+            self.assertIn('role="alert"', response.text)
+            self.assertNotIn("Standard review", response.text)
+            self.assertNotIn("<script>", response.text)

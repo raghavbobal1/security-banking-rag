@@ -1,5 +1,6 @@
-# security-banking-rag
-Policy Desk helps reviewers find and verify clauses in fictional banking and security policies. Built with Python and FastAPI.
+# Policy Desk
+
+Explore how a one-dollar change affects a fictional wire review. This Python and FastAPI simulator shows which checks fired, why they fired and the exact clause behind each finding.
 
 ## Run Policy Desk
 
@@ -15,9 +16,13 @@ python -m uvicorn app:app --reload
 
 Open [API docs](http://127.0.0.1:8000/docs) or check [service status](http://127.0.0.1:8000/health). The pinned dependency set targets Linux and Python 3.12. To refresh it intentionally, run `uv pip compile --upgrade requirements.in -o requirements.txt` and test in a fresh environment.
 
-## Try the wire review preview
+## Try a review in 30 seconds
 
-Open [the local case viewer](http://127.0.0.1:8000/). Switch between WIRE-101 (CAD 9,999) and WIRE-102 (CAD 10,000). Compare both amounts with clause W01. WIRE-103 has changed instructions and WIRE-104 has the same creator and reviewer. These examples use fictional review rules. No language model is involved.
+1. Open [WIRE-101](http://127.0.0.1:8000/?case_id=WIRE-101) at CAD 9,999. Select **Try CAD 10,000.00** to trigger a second reviewer.
+2. Open **Read policy W01** to verify the amount rule. Reset the wire or enter 9,999.99 to check the cent boundary.
+3. Select WIRE-103 to see why a CAD 4,200 wire still needs verification. WIRE-104 shows how self-review blocks a case even when a second reviewer is required.
+
+The preview runs locally, uses deterministic checks and does not call a language model. Each amount edit creates a shareable query on the running server. Use sample values only.
 
 ### Reproduce a policy change
 
