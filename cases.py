@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 
 # Accept the plain and comma-grouped values shown in the demo, never a float.
@@ -23,8 +23,8 @@ class WireCase(BaseModel):
     review_date: date = date(2026, 12, 27)
     creator: ActorId = "maker-01"
     reviewer: ActorId | None = None
-    instructions_changed: bool = False
-    independently_verified: bool = False
+    instructions_changed: StrictBool = False
+    independently_verified: StrictBool = False
 
     @field_validator("amount", mode="before")
     @classmethod

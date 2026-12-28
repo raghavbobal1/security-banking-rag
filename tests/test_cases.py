@@ -34,3 +34,9 @@ class WireTests(unittest.TestCase):
         for reviewer in ("", "Maker-01", "maker-01 ", "maker-01\n"):
             with self.subTest(reviewer=reviewer), self.assertRaises(ValidationError):
                 WireCase(**{**CASES[0].model_dump(), "reviewer": reviewer})
+
+    def test_control_flags_must_be_booleans(self):
+        for flag in ("instructions_changed", "independently_verified"):
+            for value in ("1", "false", 1, None):
+                with self.subTest(flag=flag, value=value), self.assertRaises(ValidationError):
+                    WireCase(**{**CASES[0].model_dump(), flag: value})

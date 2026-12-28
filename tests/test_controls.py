@@ -4,7 +4,8 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from cases import CASES, WireCase
-from controls import PolicyUnavailable, check_amount, rules_on
+from controls import (PolicyUnavailable, check_amount, check_instructions,
+                      check_reviewer, rules_on)
 from handbook import EDITIONS
 
 
@@ -40,3 +41,27 @@ class AmountTests(unittest.TestCase):
             with patch("controls.effective_on", return_value=current.model_copy(update=change)):
                 with self.assertRaises(PolicyUnavailable):
                     rules_on(date(2026, 12, 28))
+
+
+class IndependentControlTests(unittest.TestCase):
+    def test_smallest_amount_cannot_bypass_changed_instructions(self):
+        case = CASES[2].with_amount("0.01")
+        self.assertFalse(check_amount(case, rules_on(case.review_date)[1]).triggered)
+        result = check_instructions(case)
+        self.assertTrue(result.triggered)
+        self.assertIn("registered channel", result.reason)
+        self.assertFalse(check_instructions(CASES[0]).triggered)
+
+    def test_verification_does_not_restore_an_earlier_review(self):
+        case = WireCase(**{**CASES[2].model_dump(), "independently_verified": True})
+        result = check_instructions(case)
+        self.assertTrue(result.triggered)
+        self.assertIn("restart", result.reason)
+
+    def test_check_identity_independently_of_amount(self):
+        for amount in ("0.01", "9999.99", "10000", "9999999999.99"):
+            case = CASES[3].with_amount(amount)
+            self.assertTrue(check_reviewer(case).triggered)
+            for reviewer in ("reviewer-02", None):
+                other = WireCase(**{**case.model_dump(), "reviewer": reviewer})
+                self.assertFalse(check_reviewer(other).triggered)
