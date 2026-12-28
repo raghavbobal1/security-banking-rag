@@ -56,3 +56,38 @@ class ApiTests(IsolatedAsyncioTestCase):
         self.assertIn("CAD 4,200.00", changed)
         self.assertNotIn("CAD 9,999.00", changed)
         self.assertEqual((await self.client.get("/?case_id=unknown")).status_code, 404)
+
+    async def test_stateless_amount_edit_and_citations(self):
+        path = "/api/cases/WIRE-101/review"
+        before = (await self.client.get(path)).json()
+        edited = (await self.client.get(path, params={"amount": "10,000"})).json()
+        self.assertEqual(before["outcome"], "Standard review")
+        self.assertEqual(edited["outcome"], "Second reviewer required")
+        self.assertEqual(edited["amount"], "10000.00")
+        self.assertEqual(edited["threshold"], "10000.00")
+        self.assertEqual(edited["currency"], "CAD")
+        for finding in edited["findings"]:
+            code = finding["code"]
+            url = edited["sources"][code]
+            self.assertEqual(url, f"/api/policies/2/{code}")
+            self.assertEqual((await self.client.get(url)).json()["code"], code)
+        self.assertEqual((await self.client.get(path)).json(), before)
+
+    async def test_invalid_or_ambiguous_edits_do_not_produce_an_outcome(self):
+        path = "/api/cases/WIRE-101/review"
+        for query in ("amount=0", "amount=1.999", "amount=NaN", "amount=", "approve=true",
+                      "amount=1&amount=2", "currency=USD", "reviewer=maker-01"):
+            with self.subTest(query=query):
+                response = await self.client.get(path + "?" + query)
+                self.assertEqual(response.status_code, 422)
+                self.assertNotIn("outcome", response.json())
+        self.assertEqual((await self.client.post(path)).status_code, 405)
+        self.assertEqual((await self.client.get("/api/cases/unknown/review")).status_code, 404)
+
+    async def test_missing_policy_returns_no_decision(self):
+        from unittest.mock import patch
+
+        with patch("handbook.EDITIONS", ()):
+            response = await self.client.get("/api/cases/WIRE-101/review")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("outcome", response.json())

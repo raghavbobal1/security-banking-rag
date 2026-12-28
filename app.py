@@ -2,10 +2,12 @@
 
 from datetime import date
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from pydantic import ValidationError
 
 from cases import CASES, WireCase
+from controls import PolicyUnavailable, Review, evaluate
 from handbook import EDITIONS, Clause, Edition, effective_on
 
 app = FastAPI(
@@ -31,6 +33,29 @@ def case_detail(case_id: str) -> WireCase:
         if case.case_id == case_id:
             return case
     raise HTTPException(404, "Unknown demo wire")
+
+
+def simulate(case: WireCase, amount: str | None) -> Review:
+    if amount is not None:
+        try:
+            case = case.with_amount(amount)
+        except ValidationError as exc:
+            raise HTTPException(
+                422, "Enter CAD 0.01 to 9,999,999,999.99 with at most two decimal places."
+            ) from exc
+    try:
+        return evaluate(case)
+    except PolicyUnavailable as exc:
+        raise HTTPException(503, "Review unavailable. Check the policy edition.") from exc
+
+
+@app.get("/api/cases/{case_id}/review")
+def review_case(case_id: str, request: Request, amount: str | None = None) -> Review:
+    """Simulate a single CAD amount override. Never persist or approve a wire."""
+    query = request.query_params
+    if set(query) - {"amount"} or len(query.getlist("amount")) > 1:
+        raise HTTPException(422, "Only a single amount override is supported.")
+    return simulate(case_detail(case_id), amount)
 
 
 @app.get("/api/policies")

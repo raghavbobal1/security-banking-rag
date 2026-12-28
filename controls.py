@@ -5,7 +5,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from cases import WireCase
 from handbook import Edition, effective_on
@@ -100,12 +100,18 @@ class Review(BaseModel):
 
     case_id: str
     amount: Decimal
+    currency: Literal["CAD"] = "CAD"
     review_date: date
     policy_version: int
     policy_effective: date
     threshold: Decimal
     outcome: Outcome
     findings: tuple[Finding, ...]
+
+    @computed_field
+    @property
+    def sources(self) -> dict[str, str]:
+        return {f.code: f"/api/policies/{self.policy_version}/{f.code}" for f in self.findings}
 
 
 def evaluate(case: WireCase) -> Review:
