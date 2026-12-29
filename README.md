@@ -45,3 +45,30 @@ Compare [WIRE-101 as entered](http://127.0.0.1:8000/api/cases/WIRE-101/review) w
 The first applicable row determines the immediate next step. All findings stay visible with their source URLs. An assigned reviewer is not evidence of completed authorization. Standard review is the default and never grants approval.
 
 The reviewed limits in `controls.py` must agree with W01 and the effective date of each supported handbook edition. A missing or inconsistent rule set stops evaluation. No model determines the outcome.
+
+### Check the evidence behind the same wire
+
+With the server running, open **Search policy for this wire** under the findings. Or start with one of the examples below. Each opens the same fictional lease deposit, WIRE-102, for CAD 10,000.00.
+
+| Local example | Expected result | Exact handbook excerpt |
+| --- | --- | --- |
+| [Nov 30, 2026](http://127.0.0.1:8000/evidence?case_id=WIRE-102&as_of=2026-11-30&q=Second+reviewer) | v1 W01. No second reviewer by amount. Standard review grants no approval. | A wire of CAD 15,000.00 or more requires a second authorized reviewer. |
+| [Dec 1, 2026](http://127.0.0.1:8000/evidence?case_id=WIRE-102&as_of=2026-12-01&q=Second+reviewer) | v2 W01. A second reviewer is required. | A wire of CAD 10,000.00 or more requires a second authorized reviewer. |
+| [What is the USD cutoff?](http://127.0.0.1:8000/evidence?case_id=WIRE-102&as_of=2026-12-01&q=What+is+the+USD+cutoff) | Unsupported. The original CAD case stays unchanged. | No citation. |
+
+The date selects the rule set. The simulator evaluates the wire before looking up the question. The evidence page checks the edition, link and verbatim text before pairing an excerpt with a finding. Change amounts in the wire editor. Numbers typed into a question never edit the wire.
+
+### Reproduce the search checks
+
+Run `python evaluate_search.py` in the same environment as the server. The [regression set](evaluate_search.py) contains 24 hand-written prompts, each evaluated on both sides of the policy change. The test suite runs these checks on every push.
+
+| Check | Local result on Dec 29, 2026 |
+| --- | ---: |
+| Expected first clause and edition | 30/30 |
+| Entire ranked list in expected order | 30/30 |
+| No citation for unsupported or ambiguous questions | 18/18 |
+| Returned citations matching the expected edition, source path and text | 36/36 |
+
+These counts describe a small public regression set. They do not estimate accuracy on unseen questions. Some questions target two clauses, so the citation count exceeds the number of supported cases.
+
+[Search API example](http://127.0.0.1:8000/api/policies/search?q=changed+instructions+and+second+reviewer&as_of=2026-12-01&limit=2). Supply `q` (1 to 180 characters), `as_of` and optionally `limit` (1 to 3). The offline keyword search uses reviewed synonyms, gives extra weight to distinctive terms, titles and explicit codes and breaks ties by clause code. Scores indicate ranking points. Unfamiliar vocabulary can return an empty list, even for a relevant question. Try a shorter phrase or a clause code. No model, API key or network service is needed for retrieval.
