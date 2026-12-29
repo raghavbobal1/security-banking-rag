@@ -160,3 +160,38 @@ class ApiTests(IsolatedAsyncioTestCase):
             with self.subTest(query=query):
                 self.assertEqual((await self.client.get(url + query)).status_code, 422)
         self.assertEqual((await self.client.get(url + "q=creator&as_of=2025-12-31")).status_code, 404)
+
+    async def test_evidence_walkthrough_from_edited_wire(self):
+        import html
+        import re
+
+        page = (await self.client.get("/?amount=10000")).text
+        link = re.search(r'href="([^"]+)">Search policy', page)
+        response = await self.client.get(html.unescape(link[1]))
+        self.assertIn("WIRE-101 · CAD 10,000.00", response.text)
+        self.assertIn("Second reviewer required", response.text)
+        links = re.findall(r'href="(/evidence[^"]+)"', response.text)
+        first, second, unsupported = [(await self.client.get(html.unescape(u))).text for u in links]
+        for page in (first, second, unsupported):
+            self.assertIn("WIRE-102 · CAD 10,000.00", page)
+            self.assertIn("No payment is approved or sent.", page)
+        self.assertIn("Standard review", first)
+        self.assertIn("amount alone does not require", first)
+        self.assertIn("/api/policies/1/W01", first)
+        self.assertIn("Second reviewer required", second)
+        self.assertIn("/api/policies/2/W01", second)
+        self.assertIn("No supporting clause", unsupported)
+        self.assertNotIn("/api/policies/", unsupported)
+        self.assertNotIn("<blockquote>", unsupported)
+        self.assertNotIn("Second reviewer required", unsupported)
+
+    async def test_search_page_escapes_text_and_rejects_bad_context(self):
+        params = dict(case_id="WIRE-103", as_of="2026-12-01", q='"><script>bad()</script>')
+        response = await self.client.get("/evidence", params=params)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("<script>", response.text)
+        self.assertIn("No matching evidence", response.text)
+        for extra, status in [({"currency": "USD"}, 422), ({"as_of": "2024-01-01"}, 404),
+                              ({"amount": "-1"}, 422), ({"q": " "}, 422)]:
+            response = await self.client.get("/evidence", params={**params, **extra})
+            self.assertEqual(response.status_code, status)

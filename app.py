@@ -8,9 +8,10 @@ from pydantic import ValidationError
 
 from cases import CASES, WireCase
 from controls import PolicyUnavailable, Review, evaluate
+from evidence import explain
 from handbook import EDITIONS, Clause, Edition, effective_on
 from retrieval import MAX_QUERY, NoEdition, SearchResult, search
-from viewer import render
+from viewer import render, render_search
 
 app = FastAPI(
     title="Policy Desk",
@@ -108,3 +109,24 @@ def preview(request: Request, case_id: str = "WIRE-101", amount: str | None = No
     except HTTPException as exc:
         return HTMLResponse(render(case, error=exc.detail), status_code=exc.status_code)
     return render(case, result, policy_on(case.review_date))
+
+
+@app.get("/evidence", response_class=HTMLResponse, include_in_schema=False)
+def evidence_page(request: Request, case_id: str, as_of: date,
+                  q: str = Query(min_length=1, max_length=MAX_QUERY), amount: str | None = None):
+    params = request.query_params
+    if set(params) - {"case_id", "as_of", "q", "amount"} or any(
+        len(params.getlist(k)) > 1 for k in params
+    ):
+        raise HTTPException(422, "Select one case, date, question and optional amount.")
+    case = case_detail(case_id)
+    policy_on(as_of)
+    try:
+        if amount is not None:
+            case = case.with_amount(amount)
+        report = explain(case, as_of, q)
+    except (PolicyUnavailable, NoEdition) as exc:
+        raise HTTPException(503, "Cannot verify the supporting evidence.") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "Check the amount and enter a policy question.") from exc
+    return render_search(case, q, report)

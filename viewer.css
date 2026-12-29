@@ -44,3 +44,10 @@ footer { margin-top: 26px; border-top: 1px solid #cedbd4; padding-top: 16px; col
   .result h2 { margin-bottom: 8px }
   article { padding: 16px }
 }
+.lookup section { margin-top: 20px; align-items: center }
+.lookup form { min-width: 0 }
+.lookup form input:not([type=hidden]) { display: block; margin: 4px 0 14px; width: 100%; min-height: 46px }
+.lookup article h3 { margin: 8px 0 }
+.lookup blockquote { background: #f4f6f2; padding: 12px 16px; margin: 14px 0 }
+.examples { display: flex; flex-wrap: wrap; gap: 8px }
+.examples a { padding: 12px; background: white; border: 1px solid #cedbd4; border-radius: 8px }
