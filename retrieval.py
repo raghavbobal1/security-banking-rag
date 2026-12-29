@@ -3,10 +3,12 @@
 import re
 import unicodedata
 from collections import Counter
+from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from handbook import Clause, Edition
+from handbook import Clause, Edition, effective_on
 
 
 class Match(BaseModel):
@@ -65,3 +67,54 @@ def rank(edition: Edition, query: str) -> tuple[Match, ...]:
             source=f"/api/policies/{edition.version}/{clause.code}",
         ))
     return tuple(sorted(matches, key=lambda match: (-match.score, match.clause.code)))
+
+
+# Conservative scope for a three-clause corpus. A partially familiar phrase
+# (e.g. "USD second reviewer cutoff") must not silently become a CAD query.
+CONTEXT = set("""
+about above acting after allowed am amount amounts another apply approval approve
+approved are at authorized be below both by canadian case check checks could day
+did different dollar dollars earlier effective equal exactly extra find from get
+has have if invalidate invalidated maker me minimum must my need needed needs no
+not now old one only our over payment payments person please require required
+rule rules same send should show someone still supplier than that their this
+under verification was we were which who why will would you your
+""".split())
+MAX_QUERY = 180
+
+
+class SearchResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    version: int
+    effective: date
+    as_of: date
+    matches: tuple[Match, ...]
+    status: Literal["matched", "unsupported", "no_match"]
+
+
+class NoEdition(LookupError):
+    """No handbook edition covers this date."""
+
+
+def search(query: str, as_of: date, limit: int = 3) -> SearchResult:
+    """Return only in-scope excerpts. Never infer a policy from another edition."""
+    if not query.strip() or len(query) > MAX_QUERY or not 1 <= limit <= 3:
+        raise ValueError("Enter a question of 1 to 180 characters and request 1 to 3 results.")
+    edition = effective_on(as_of)
+    if edition is None:
+        raise NoEdition("No policy in force on this date")
+    normalized = unicodedata.normalize("NFKC", query).casefold().replace("c$", "cad ")
+    normalized = re.sub(r"\b([0-9]+)k\b", r"\1", normalized)
+    vocabulary = set(CONTEXT)
+    for clause in edition.clauses:
+        vocabulary.update(terms(f"{clause.code} {clause.title} {clause.text}"))
+
+    matches = ()
+    status = "unsupported"
+    if (not terms(normalized) - vocabulary
+            and not any(unicodedata.category(c) == "Sc" for c in normalized)):
+        matches = rank(edition, normalized)[:limit]
+        status = "matched" if matches else "no_match"
+    return SearchResult(version=edition.version, effective=edition.effective, as_of=as_of,
+                        matches=matches, status=status)
