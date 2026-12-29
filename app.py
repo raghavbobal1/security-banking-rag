@@ -2,13 +2,14 @@
 
 from datetime import date
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
 from cases import CASES, WireCase
 from controls import PolicyUnavailable, Review, evaluate
 from handbook import EDITIONS, Clause, Edition, effective_on
+from retrieval import MAX_QUERY, NoEdition, SearchResult, search
 from viewer import render
 
 app = FastAPI(
@@ -66,6 +67,22 @@ def policy_on(as_of: date) -> Edition:
     if edition is None:
         raise HTTPException(404, "No policy in force on this date")
     return edition
+
+
+@app.get("/api/policies/search")
+def policy_search(request: Request, as_of: date,
+                  q: str = Query(min_length=1, max_length=MAX_QUERY),
+                  limit: int = Query(default=3, ge=1, le=3)) -> SearchResult:
+    """Look up fictional CAD rules. No payment calculation or model call."""
+    params = request.query_params
+    if set(params) - {"as_of", "q", "limit"} or any(len(params.getlist(k)) > 1 for k in params):
+        raise HTTPException(422, "Use one question, date and optional result limit.")
+    try:
+        return search(q, as_of, limit)
+    except NoEdition as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/policies/{version}/{code}")
