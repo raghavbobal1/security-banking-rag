@@ -23,8 +23,20 @@
 </aside>
 <div id="current" tabindex="-1">
 <section class="box bench">
-<div class="line"><div><div id="meta" class="kicker"></div><h2 id="title"></h2></div></div>
+<div class="line"><div><div id="meta" class="kicker"></div><h2 id="title"></h2></div><button class="plain" id="reset">↺ Reset</button></div>
 <div id="compare" aria-live="polite"></div>
+<form id="form">
+<div class="fields">
+<label>Amount (CAD)<input id="amount" aria-describedby="notice" required inputmode="decimal" maxlength="16" autocomplete="off"></label>
+<button class="primary">Run checks</button>
+</div>
+<div class="toggles">
+<label><input type="checkbox" id="changed">Changed beneficiary instructions</label>
+<label><input type="checkbox" id="conflict">Self-review</label>
+</div>
+<p id="notice" role="status"></p>
+</form>
+<div class="shortcuts"><b>Try it</b><button id="raise">Set CAD 10,000</button></div>
 </section>
 <section class="box lower">
 <h2>Policy evidence</h2>

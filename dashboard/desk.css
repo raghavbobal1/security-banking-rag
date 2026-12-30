@@ -36,13 +36,35 @@ nav strong{margin:4px 0 1px;color:var(--ink)}
 .kicker,.code{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.06em;color:var(--sub)}
 .bench{padding:25px 28px}
 .bench h2{font-size:25px;margin-top:4px}
-.pair{display:grid;gap:12px;margin-top:20px}
+.plain{border:0;color:var(--green);padding:0 6px}
+.pair,.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .pair>div{padding:17px 20px;background:#f1f5f8;color:#475d70;border-radius:13px;min-width:0}
+.pair>div+div{background:#12344a;color:#adf6d8}
 .pair .line{font-size:13px}
+.pair .line span{font:13px monospace}
 .number{font-size:clamp(24px,2.2vw,33px);font-weight:650;letter-spacing:-1px;color:var(--ink);overflow-wrap:anywhere;line-height:1.25;margin:5px 0}
 .number small{font-size:15px;letter-spacing:0}
 .day{font-size:13px}
 .pair strong{margin-top:12px;padding-top:11px;border-top:1px solid #768c9e47;color:var(--ink)}
+.pair>div+div :is(.day,.number){color:white}
+.pair>div+div strong{color:#adf6d8}
+.reason{font-size:14px;color:#355263;margin:15px 0;line-height:1.55}
+.fields{grid-template-columns:1fr auto;align-items:end;margin-top:19px}
+label,.shortcuts{font-size:13px;font-weight:600}
+.fields label{min-width:0}
+.fields input{display:block;width:100%;min-width:0;margin-top:6px;border:1px solid #b4c3cd;padding:0 11px;height:46px;border-radius:9px;background:white;font-size:16px;font-weight:450}
+.primary{height:46px;background:var(--green);color:white;padding:0 22px;border:0}
+.primary:hover{background:#12493f}
+.toggles,.shortcuts{flex-wrap:wrap;gap:5px 20px}
+.toggles{margin:9px 0}
+.toggles label{min-height:40px;cursor:pointer;gap:7px;font-weight:500}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);margin:0}
+.shortcuts{border-top:1px solid var(--border);padding-top:14px;gap:8px}
+.shortcuts b{margin-right:6px}
+.shortcuts button{background:#f0f9f6;color:var(--green);font-size:13px;padding:0 12px;min-height:36px;border-color:#d0eae3}
+.shortcuts button:hover{background:#d8f4ea}
+#notice{color:#8f4104;font-size:14px}
+#notice:empty{display:none}
 .lower{margin-top:18px;padding:0 26px 8px}
 summary{font-size:14px;font-weight:600;min-height:54px;list-style:none;gap:12px}
 summary::-webkit-details-marker{display:none}
@@ -79,7 +101,9 @@ nav strong{font-size:14px}nav button{font-size:12px;padding:8px}
 .bench h2{font-size:20px}.pair{gap:6px;margin-top:14px}
 .pair>div{padding:12px 10px}.number{font-size:21px}.number small{display:block;font-size:11px;margin:7px 0 2px}
 .pair strong{font-size:14px}.pair .line,.day{font-size:12px}
-summary{gap:6px;font-size:13px}
+.fields{gap:9px}.fields input{padding:0 6px}
+.shortcuts{gap:5px}.shortcuts button{font-size:12px;padding:0 7px;min-height:42px}.shortcuts b{display:none}
+summary{gap:6px;font-size:13px}.tabs button{font-size:13px}
 }
 @media(max-width:365px){.filters{float:none;margin:0}.line .state{display:block}nav .line{display:block}nav .state{margin-left:4px}.heading h1{font-size:22px}}
 @media(max-width:780px){
@@ -92,3 +116,6 @@ nav button{min-width:0}
 aside{display:block}.filters{margin:8px 0}.brand{gap:4px;font-size:17px}.badge{font-size:11px}
 }
 .lower h2{margin-top:20px}
+#notice{margin:0 0 12px}
+#compare[data-pending] .pair>div+div{background:#435465}
+@media(max-width:510px){.primary{padding:0 14px}.toggles{gap:0 12px}}
