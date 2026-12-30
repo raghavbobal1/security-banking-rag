@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 
+from build_dashboard import render_dashboard
 from cases import CASES, WireCase
 from controls import PolicyUnavailable, Review, evaluate
 from evidence import explain
@@ -18,6 +19,15 @@ app = FastAPI(
     description="Explore fictional wire reviews. No bank connection or payment execution.",
     version="0.1.0",
 )
+
+
+@app.get("/desk", response_class=HTMLResponse, include_in_schema=False)
+def desk():
+    """Use the offline checks, with a return path to the server's policy search."""
+    try:
+        return render_dashboard(server_links=True)
+    except (PolicyUnavailable, ValueError) as exc:
+        raise HTTPException(503, "Cannot verify simulator policies.") from exc
 
 
 @app.get("/health")

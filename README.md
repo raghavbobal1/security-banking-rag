@@ -16,6 +16,21 @@ python -m uvicorn app:app --reload
 
 Open [API docs](http://127.0.0.1:8000/docs) or check [service status](http://127.0.0.1:8000/health). The pinned dependency set targets Linux and Python 3.12. To refresh it intentionally, run `uv pip compile --upgrade requirements.in -o requirements.txt` and test in a fresh environment.
 
+## Interactive dashboard
+
+Open the [local dashboard](http://127.0.0.1:8000/desk#WIRE-101). Select **CAD 10,000** and compare the two cards. Choose **Nov 30** and **Dec 1** in turn and expand **W01** after each change. The payment stays fixed while the fictional threshold changes. **History** reopens a checked scenario. **Reset** or changing cases clears that case’s history. The footer returns to the original wire and server policy search.
+
+For a standalone copy, use the same Python environment and run
+
+```sh
+python build_dashboard.py /tmp/site/security-banking-rag/index.html
+python -m http.server 8123 --bind 127.0.0.1 --directory /tmp/site
+```
+
+Open the [local subpath](http://127.0.0.1:8123/security-banking-rag/) or the file itself. This single HTML file runs without an API or login. Python exports the eight possible combinations of three checks per edition. Browser code compares integer cents and reads the matching route. Policy search on the original server remains available separately. Use Node 20+ for the Python suite’s JavaScript parity test. CI also runs `tests/browser.cjs` in Chrome against the subpath.
+
+Choose **Export evidence** twice without changing the review to get identical JSON. The file contains the original and up to 29 runs, the selected index, fictional dates, inputs in cents, outcomes and clause text. To check a download, run `python verify_export.py < WIRE-101-evidence.json`. This replays every record with the Python rules and checks consistency. It cannot authenticate the file’s author.
+
 ## Try a review in 30 seconds
 
 1. Open [WIRE-101](http://127.0.0.1:8000/?case_id=WIRE-101) at CAD 9,999. Select **Try CAD 10,000.00** to trigger a second reviewer.

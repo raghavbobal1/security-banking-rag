@@ -68,6 +68,7 @@ def render(case: WireCase, result: Review | None = None, edition: Edition | None
 <style>{CSS}</style></head>
 <body><main>
 <header class="row"><h1>Policy Desk</h1><small>Fictional wire simulator</small></header>
+<p><a href="/desk#{case.case_id}">Compare scenarios for the original wire</a></p>
 <nav aria-label="Sample wires">{links}</nav>
 <section id="review" tabindex="-1" aria-label="Simulated review">
   <div>

@@ -57,6 +57,21 @@ class ApiTests(IsolatedAsyncioTestCase):
         self.assertNotIn("CAD 9,999.00", changed)
         self.assertEqual((await self.client.get("/?case_id=unknown")).status_code, 404)
 
+    async def test_server_and_offline_dashboard_navigation(self):
+        page = (await self.client.get("/?case_id=WIRE-103")).text
+        self.assertIn('href="/desk#WIRE-103"', page)
+        self.assertIn('/evidence?case_id=WIRE-103', page)
+        desk = await self.client.get("/desk")
+        self.assertEqual(desk.status_code, 200)
+        self.assertIn('id="server" href="/"', desk.text)
+        self.assertIn('Offline simulator', desk.text)
+        self.assertEqual((await self.client.post("/desk")).status_code, 405)
+
+    async def test_dashboard_fails_closed_without_current_rules(self):
+        from unittest.mock import patch
+        with patch("build_dashboard.EDITIONS", ()):
+            self.assertEqual((await self.client.get("/desk")).status_code, 503)
+
     async def test_stateless_amount_edit_and_citations(self):
         path = "/api/cases/WIRE-101/review"
         before = (await self.client.get(path)).json()

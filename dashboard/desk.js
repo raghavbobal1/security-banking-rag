@@ -34,6 +34,7 @@ function select(c) {
   showHistory = false
   $('meta').textContent = c.case_id+'  /  CAD wire'
   $('title').textContent = c.purpose
+  if ($('server')) $('server').href = '/?case_id='+encodeURIComponent(c.case_id)
   drawQueue()
   paint()
 }
@@ -145,4 +146,4 @@ $('export').onclick = () => {
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
-select(cases[0])
+select(cases.find(c => c.case_id === location.hash.slice(1)) || cases[0])

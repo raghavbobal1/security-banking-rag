@@ -39,8 +39,10 @@ def payload():
             "editions": [export_edition(edition) for edition in EDITIONS]}
 
 
-def render_dashboard():
+def render_dashboard(*, server_links: bool = False):
     page = (BASE / "index.html").read_text(encoding="utf8")
+    link = '<a id="server" href="/">Original wire and policy search ↗</a>' if server_links else ""
+    page = page.replace("{{server_link}}", link)
     data = json.dumps(payload(), ensure_ascii=True, sort_keys=True).replace("<", "\\u003c")
     for name in ("desk.css", "review.js", "desk.js"):
         page = page.replace("{{" + name + "}}", (BASE / name).read_text(encoding="utf8"))
