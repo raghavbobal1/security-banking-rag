@@ -28,6 +28,7 @@
 <form id="form">
 <div class="fields">
 <label>Amount (CAD)<input id="amount" aria-describedby="notice" required inputmode="decimal" maxlength="16" autocomplete="off"></label>
+<label>Review date<input id="date" aria-describedby="notice" required type="date" min="2026-01-01" max="9999-12-31"></label>
 <button class="primary">Run checks</button>
 </div>
 <div class="toggles">
@@ -36,10 +37,10 @@
 </div>
 <p id="notice" role="status"></p>
 </form>
-<div class="shortcuts"><b>Try it</b><button id="raise">Set CAD 10,000</button></div>
+<div class="shortcuts"><b>Try it</b><button id="raise">CAD 10,000</button><button id="nov">Nov 30 · v1</button><button id="dec">Dec 1 · v2</button></div>
 </section>
 <section class="box lower">
-<h2>Policy evidence</h2>
+<div class="tabs"><button id="sources" aria-pressed="true">Policy evidence</button><button id="timeline" aria-pressed="false">History</button></div>
 <div id="details"></div>
 </section>
 </div>

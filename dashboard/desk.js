@@ -7,7 +7,7 @@ const run = draft => check(editions, draft)
 const original = c => run({date:c.review_date, amount:cents(c.amount),
   changed:c.instructions_changed, conflict:c.creator === c.reviewer})
 const flagged = r => r.findings.some(f => f.triggered)
-let selected, base, scenario, onlyFlags = false
+let selected, base, scenario, historyRows, onlyFlags = false, showHistory = false
 
 function drawQueue() {
   const rows = cases.filter(c => !onlyFlags || flagged(original(c)))
@@ -30,6 +30,8 @@ function filter(on) {
 function select(c) {
   selected = c
   base = scenario = original(c)
+  historyRows = [base]
+  showHistory = false
   $('meta').textContent = c.case_id+'  /  CAD wire'
   $('title').textContent = c.purpose
   drawQueue()
@@ -38,13 +40,15 @@ function select(c) {
 function narrative(r) {
   const lines = []
   if (r.amount !== base.amount) lines.push('Amount '+(r.amount>base.amount?'raised':'lowered')+' by CAD '+money(Math.abs(r.amount-base.amount))+'.')
+  if (r.threshold !== base.threshold) lines.push('The threshold moved from CAD '+money(base.threshold)+' to CAD '+money(r.threshold)+'.')
+  if (r.date !== base.date && r.threshold === base.threshold) lines.push('The date changed within the same policy version.')
   if (!r.conflict && base.conflict) lines.push('The reviewer conflict was removed.')
   if (!r.changed && base.changed) lines.push('The scenario uses unchanged instructions.')
   if (r.conflict) lines.push('The creator is the reviewer. Reassign this case.')
   if (r.changed) lines.push('Discard any prior review. Verify changed instructions independently through a registered channel before restarting.')
   const high = r.findings[0].triggered
   lines.push(high ? 'The amount meets or exceeds the CAD '+money(r.threshold)+' threshold for a second reviewer.' :
-    'The amount is below CAD '+money(r.threshold)+'. Amount alone does not require a second reviewer.')
+    'The amount is below CAD '+money(r.threshold)+'. Amount alone does not require a second reviewer. This is not an approval.')
   return lines.join(' ')
 }
 function card(title,r) {
@@ -54,6 +58,7 @@ function card(title,r) {
 }
 function paint() {
   $('amount').value = money(scenario.amount)
+  $('date').value = scenario.date
   $('changed').checked = scenario.changed
   $('conflict').checked = scenario.conflict
   $('notice').textContent = ''
@@ -63,11 +68,22 @@ function paint() {
   details()
 }
 function details() {
+  $('sources').setAttribute('aria-pressed',!showHistory)
+  $('timeline').setAttribute('aria-pressed',showHistory)
+  $('timeline').textContent = 'History ('+historyRows.length+')'
+  if (showHistory) {
+    $('details').innerHTML = '<p>Choose a run to replay it. Switching cases or resetting clears this history. Only the original and last 29 runs are kept.</p>' + historyRows.map((r,i) =>
+      '<button class="past" data-step="'+i+'" aria-current="'+(scenario===r)+'"><span>'+
+      (i ? 'v'+r.version : 'Original')+' · '+day(r.date)+' · CAD '+money(r.amount)+
+      (r.changed?' · Changed instructions':'')+(r.conflict?' · Self-review':'')+'</span><b>'+safe(r.outcome)+' ↗</b></button>'
+    ).reverse().join('')
+  } else {
     $('details').innerHTML = scenario.findings.map(f =>
       '<details><summary><span class="code">'+f.code+'</span>'+safe(f.title)+'<span class="state '+(f.triggered?'gold':'')+'">'+
       (f.triggered?'Triggered':'Clear')+'</span></summary><blockquote>'+safe(f.text)+'</blockquote>'+
       '<p>Wire handbook v'+scenario.version+' · Effective '+day(scenario.effective)+'</p></details>'
     ).join('')
+  }
 }
 function pending(message) {
   $('notice').textContent = message
@@ -79,7 +95,15 @@ function apply() {
     pending('Enter CAD 0.01 to 9,999,999,999.99 with at most two decimal places. The last result is still shown.')
     return
   }
-  scenario = run({amount,date:base.date,changed:$('changed').checked,conflict:$('conflict').checked})
+  const date = $('date').value
+  if (!$('date').validity.valid || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    pending('Choose a date on or after January 1, 2026. The last result is still shown.')
+    return
+  }
+  scenario = run({amount,date,changed:$('changed').checked,conflict:$('conflict').checked})
+  historyRows.push(scenario)
+  if (historyRows.length > 30) historyRows.splice(1,1)
+  showHistory = false
   paint()
 }
 $('queue').onclick = event => {
@@ -95,4 +119,16 @@ $('reset').onclick = () => select(selected)
 $('form').oninput = () => pending('Edits pending. Run checks to update the comparison.')
 $('form').onsubmit = event => {event.preventDefault(); apply()}
 $('raise').onclick = () => {$('amount').value='10000'; apply()}
+$('nov').onclick = () => {$('date').value='2026-11-30'; apply()}
+$('dec').onclick = () => {$('date').value='2026-12-01'; apply()}
+$('timeline').onclick = () => {showHistory=true; details()}
+$('sources').onclick = () => {showHistory=false; details()}
+$('details').onclick = event => {
+  const step = event.target.closest('[data-step]')
+  if (!step) return
+  scenario = historyRows[Number(step.dataset.step)]
+  showHistory = false
+  paint()
+  $('current').focus()
+}
 select(cases[0])

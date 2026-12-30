@@ -52,6 +52,28 @@ async function exercise(browser, width) {
   await fits()
   assert.deepEqual(errors, [])
   await page.screenshot({path:'screens/desk-'+width+'.png',fullPage:true})
+  for (const [preset,limit,outcome] of [
+    ['nov','15,000.00','Standard review'], ['dec','10,000.00','Second reviewer required']
+  ]) {
+    await el('#'+preset).click()
+    assert.equal(await amount.inputValue(), '10,000.00')
+    assert.equal(await el('.pair strong').last().innerText(), outcome)
+    await el('summary').first().click()
+    assert.equal(await el('details[open] blockquote').innerText(),
+      'A wire of CAD '+limit+' or more requires a second authorized reviewer.')
+    await fits()
+    if (preset === 'nov') assert.match(await comparison.innerText(), /not an approval/)
+  }
+  await el('#timeline').click()
+  await el('[data-step="2"]').press('Enter')
+  assert.equal(await el('#date').inputValue(), '2026-11-30')
+  assert.equal(await el('.pair strong').last().innerText(), 'Standard review')
+  await page.evaluate(() => { for (let i=0;i<32;i++) document.getElementById('dec').click() })
+  await el('#timeline').click()
+  assert.equal(await el('.past').count(), 30)
+  await el('#reset').click()
+  assert.equal(await el('#timeline').innerText(), 'History (1)')
+  assert.deepEqual(errors, [])
   await page.close()
   console.log('Passed at '+width+'px')
 }
