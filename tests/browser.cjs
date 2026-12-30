@@ -31,6 +31,7 @@ async function exercise(browser, width) {
   const comparison = el('#compare')
   const amount = el('#amount')
   await amount.fill('9999.999')
+  assert.ok(await el('#export').isDisabled())
   await amount.press('Enter')
   assert.match(await el('#notice').innerText(), /decimal places/)
   await amount.fill('10,000')
@@ -68,6 +69,20 @@ async function exercise(browser, width) {
   await el('[data-step="2"]').press('Enter')
   assert.equal(await el('#date').inputValue(), '2026-11-30')
   assert.equal(await el('.pair strong').last().innerText(), 'Standard review')
+  async function download() {
+    const ready = page.waitForEvent('download')
+    await el('#export').click()
+    const file = await ready
+    assert.equal(file.suggestedFilename(), 'WIRE-101-evidence.json')
+    return require('node:fs').readFileSync(await file.path(), 'utf8')
+  }
+  const bytes = await download()
+  assert.equal(bytes, await download())
+  const report = JSON.parse(bytes)
+  assert.equal(report.active, 2)
+  assert.deepEqual(report.history.map(r=>r.version), [2,2,1,2])
+  assert.doesNotMatch(bytes, /maker-|"creator"|"reviewer"|reviewer-0/)
+  require('node:child_process').execFileSync('python',['verify_export.py'],{input:bytes})
   await page.evaluate(() => { for (let i=0;i<32;i++) document.getElementById('dec').click() })
   await el('#timeline').click()
   assert.equal(await el('.past').count(), 30)

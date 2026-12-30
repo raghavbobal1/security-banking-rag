@@ -62,6 +62,7 @@ function paint() {
   $('changed').checked = scenario.changed
   $('conflict').checked = scenario.conflict
   $('notice').textContent = ''
+  $('export').disabled = false
   $('compare').removeAttribute('data-pending')
   $('compare').innerHTML = '<div class="pair">'+card('Original',base)+card('Scenario',scenario)+'</div>'+
     '<div class="reason">'+safe(narrative(scenario))+'</div>'
@@ -86,6 +87,7 @@ function details() {
   }
 }
 function pending(message) {
+  $('export').disabled = true
   $('notice').textContent = message
   $('compare').setAttribute('data-pending','')
 }
@@ -130,5 +132,17 @@ $('details').onclick = event => {
   showHistory = false
   paint()
   $('current').focus()
+}
+$('export').onclick = () => {
+  const data = {format:'policy-desk/1', mode:'fictional offline simulation',
+    currency:'CAD',amountUnit:'cents',caseId:selected.case_id,
+    active:historyRows.indexOf(scenario), history:historyRows}
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download = selected.case_id+'-evidence.json'
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 select(cases[0])
