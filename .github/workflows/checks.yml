@@ -23,3 +23,18 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8100/health | grep -q simulation
+      - name: Exercise the offline export in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          python build_dashboard.py /tmp/site/security-banking-rag/index.html
+          python -m http.server 8123 --bind 127.0.0.1 --directory /tmp/site &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8123/security-banking-rag/ >/dev/null
+          node tests/browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-screens
+          path: screens/*.png
+          retention-days: 4

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy Desk · Wire review</title>
+<style>{{desk.css}}</style>
+</head>
+<body>
+<a class="skip" href="#current">Skip to review</a>
+<header><div class="wrap line">
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#85f3cc" d="M1 2h19a10 10 0 0 1 0 20H10v-8h10a2 2 0 0 0 0-4H1z"/><path fill="#fff" d="M1 14h6v16H1z"/></svg>Policy Desk</div>
+  <div class="badge"><i></i> Offline simulator</div>
+</div></header>
+<main class="wrap">
+<div class="heading line"><h1>Wire review</h1>
+</div>
+<div class="layout">
+<aside class="box">
+<div class="line"><h2>Case queue</h2><span class="counter" id="count"></span></div>
+<div class="filters"><button id="all" aria-pressed="true">All wires</button><button id="flagged" aria-pressed="false">Flagged</button></div>
+<nav aria-label="Select a wire" id="queue"></nav>
+</aside>
+<div id="current" tabindex="-1">
+<section class="box bench">
+<div class="line"><div><div id="meta" class="kicker"></div><h2 id="title"></h2></div></div>
+<div id="compare" aria-live="polite"></div>
+</section>
+<section class="box lower">
+<h2>Policy evidence</h2>
+<div id="details"></div>
+</section>
+</div>
+</div>
+<footer>Fictional cases and policies · Runs in your browser · No approvals or transfers</footer>
+</main>
+<script type="application/json" id="snapshot">{{snapshot}}</script>
+<script>{{review.js}}
+{{desk.js}}</script>
+</body>
+</html>

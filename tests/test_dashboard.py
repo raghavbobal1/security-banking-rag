@@ -10,12 +10,20 @@ from unittest import TestCase, skipUnless
 
 from unittest.mock import patch
 
-from build_dashboard import BASE, EDITIONS, payload
+from build_dashboard import BASE, EDITIONS, payload, render_dashboard
 from cases import WireCase
 from controls import evaluate
 
 
 class DashboardTests(TestCase):
+    def test_export_is_reproducible_and_self_contained(self):
+        page = render_dashboard()
+        self.assertEqual(page, render_dashboard())
+        for token in ["{{", "src=", "fetch(", "https://", "http://"]:
+            self.assertNotIn(token, page)
+        self.assertIn("Offline simulator", page)
+        self.assertIn("No approvals or transfers", page)
+
     def test_incomplete_history_prevents_stale_export(self):
         with patch("build_dashboard.EDITIONS", EDITIONS[:1]), self.assertRaises(ValueError):
             payload()

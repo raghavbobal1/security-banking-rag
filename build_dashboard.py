@@ -1,5 +1,7 @@
 """Export a self-contained wire simulator using the Python engine as the source of rules."""
 
+import argparse
+import json
 from decimal import Decimal
 from itertools import product
 from pathlib import Path
@@ -35,3 +37,19 @@ def payload():
         raise ValueError("Verified instructions require a separate replay state")
     return {"cases": [case.model_dump(mode="json") for case in CASES],
             "editions": [export_edition(edition) for edition in EDITIONS]}
+
+
+def render_dashboard():
+    page = (BASE / "index.html").read_text(encoding="utf8")
+    data = json.dumps(payload(), ensure_ascii=True, sort_keys=True).replace("<", "\\u003c")
+    for name in ("desk.css", "review.js", "desk.js"):
+        page = page.replace("{{" + name + "}}", (BASE / name).read_text(encoding="utf8"))
+    return page.replace("{{snapshot}}", data)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    destination = parser.parse_args().output
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(render_dashboard(), encoding="utf8")
