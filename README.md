@@ -95,3 +95,19 @@ These counts describe a small public regression set. They do not estimate accura
 The optional server experiment requires an existing local Ollama instance with qwen2.5:0.5b and an explicit `POLICY_DESK_LOCAL_MODEL=1` at startup. Only /api/explanation uses it. It can order prevalidated sentences and include exact source wording. Any other wording, missing label or timeout falls back to the offline answer. The model receives candidate sentences only. It has no tools and no authority over any finding. Tests use a stub. The static dashboard always runs without a model.
 
 One process shares 120 search and explanation requests per rolling minute, including the evidence page. A separate four-call budget bounds local generation with a four-second timeout and 256 output tokens per call. Restarting resets both budgets. Multiple workers would require a shared limiter.
+
+## Rehearse deployment
+
+The Docker image serves FastAPI, the original search page and the interactive desk. It runs as an unprivileged user, reads PORT, uses one worker and omits query strings from access logging by disabling the Uvicorn access log. Set any reverse proxy to omit query strings too. Use fictional inputs throughout.
+
+```sh
+docker build -t policy-desk .
+docker run --rm -d --name desk-test --read-only -p 127.0.0.1:8100:8100 -e PORT=8100 policy-desk
+curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8100/health
+python tests/smoke_server.py 8100
+docker stop desk-test
+```
+
+For file testing, copy the built index.html to Policy_Desk_Offline.html in an empty temporary folder. With playwright-core 1.56.1 available and CHROME_BIN set to Chrome, run `node tests/browser.cjs /path/to/Policy_Desk_Offline.html`. Chrome goes offline before opening the file. The test writes WIRE-101-evidence.json alongside it and refuses to overwrite a previous download. From the repository run `python verify_export.py < /path/to/WIRE-101-evidence.json`.
+
+For static hosting, serve only the generated index.html at the project subpath. It contains no server search, model or network dependency. CI runs local checks only and has read-only repository permissions.

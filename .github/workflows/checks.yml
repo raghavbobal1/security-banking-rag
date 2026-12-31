@@ -43,3 +43,17 @@ jobs:
           name: dashboard-screens
           path: screens/*.png
           retention-days: 4
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the read-only FastAPI container on a custom port
+        run: |
+          docker build -t policy-desk .
+          docker run -d --name desk-test --read-only -p 127.0.0.1:8100:8100 -e PORT=8100 policy-desk
+          trap 'docker logs desk-test; docker rm -f desk-test' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8100/health
+          python3 tests/smoke_server.py 8100

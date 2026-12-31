@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!requirements.txt
+!*.py
+!viewer.css
+!dashboard/
+!dashboard/*.js
+!dashboard/*.html
+!dashboard/*.css
+!policies/
+!policies/*.md
