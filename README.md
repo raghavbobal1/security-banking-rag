@@ -87,3 +87,11 @@ Run `python evaluate_search.py` in the same environment as the server. The [regr
 These counts describe a small public regression set. They do not estimate accuracy on unseen questions. Some questions target two clauses, so the citation count exceeds the number of supported cases.
 
 [Search API example](http://127.0.0.1:8000/api/policies/search?q=changed+instructions+and+second+reviewer&as_of=2026-12-01&limit=2). Supply `q` (1 to 180 characters), `as_of` and optionally `limit` (1 to 3). The offline keyword search uses reviewed synonyms, gives extra weight to distinctive terms, titles and explicit codes and breaks ties by clause code. Scores indicate ranking points. Unfamiliar vocabulary can return an empty list, even for a relevant question. Try a shorter phrase or a clause code. No model, API key or network service is needed for retrieval.
+
+## Explanation boundaries
+
+[Try the dated explanation locally](http://127.0.0.1:8000/api/explanation?case_id=WIRE-102&as_of=2026-11-30&q=second+reviewer). The default answer combines deterministic findings with citations checked against the dated handbook. Unsupported questions return no citations. Only reviewed Markdown files are accepted at startup. Review changes to the text and the rules together before updating the digests in handbook.py.
+
+The optional server experiment requires an existing local Ollama instance with qwen2.5:0.5b and an explicit `POLICY_DESK_LOCAL_MODEL=1` at startup. Only /api/explanation uses it. It can order prevalidated sentences and include exact source wording. Any other wording, missing label or timeout falls back to the offline answer. The model receives candidate sentences only. It has no tools and no authority over any finding. Tests use a stub. The static dashboard always runs without a model.
+
+One process shares 120 search and explanation requests per rolling minute, including the evidence page. A separate four-call budget bounds local generation with a four-second timeout and 256 output tokens per call. Restarting resets both budgets. Multiple workers would require a shared limiter.

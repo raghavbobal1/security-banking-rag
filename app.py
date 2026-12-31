@@ -12,6 +12,7 @@ from controls import PolicyUnavailable, Review, evaluate
 from evidence import briefing, explain
 from handbook import EDITIONS, Clause, Edition, effective_on
 from retrieval import MAX_QUERY, NoEdition, SearchResult, search
+from narration import Budget, narrate
 from viewer import render, render_search
 
 app = FastAPI(
@@ -19,6 +20,19 @@ app = FastAPI(
     description="Explore fictional wire reviews. No bank connection or payment execution.",
     version="0.1.0",
 )
+
+
+lookup_budget = Budget(120)
+
+
+@app.middleware("http")
+async def limit_lookups(request: Request, call_next):
+    if request.url.path.rstrip("/") in {"/api/explanation", "/api/policies/search", "/evidence"}:
+        if not lookup_budget.take():
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Search busy. Retry in one minute."},
+                                status_code=429, headers={"Retry-After": "60"})
+    return await call_next(request)
 
 
 @app.get("/desk", response_class=HTMLResponse, include_in_schema=False)
@@ -148,8 +162,8 @@ def evidence_page(request: Request, case_id: str, as_of: date,
 
 
 @app.get("/api/explanation")
-def explanation(request: Request, case_id: str, as_of: date,
+async def explanation(request: Request, case_id: str, as_of: date,
                 q: str = Query(min_length=1, max_length=MAX_QUERY), amount: str | None = None):
     """Explain only matched controls. The review endpoint owns the decision."""
     _, report = get_evidence(request, case_id, as_of, q, amount)
-    return briefing(report)
+    return await narrate(report, briefing(report))

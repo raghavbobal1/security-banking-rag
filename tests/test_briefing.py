@@ -7,6 +7,8 @@ from app import app
 
 class BriefingTests(unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        self.enterContext(patch.dict("os.environ", POLICY_DESK_LOCAL_MODEL="0"))
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         self.params = dict(case_id="WIRE-101", as_of="2026-12-01", amount="10000", q="cutoff")
