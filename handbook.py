@@ -1,6 +1,7 @@
 """Ingest complete fictional policy editions, each effective until superseded."""
 
 import re
+from hashlib import sha256
 from datetime import date
 from pathlib import Path
 
@@ -54,7 +55,32 @@ def load_editions(folder: Path) -> tuple[Edition, ...]:
     return tuple(editions)
 
 
-EDITIONS = load_editions(Path(__file__).with_name("policies"))
+# A handbook change must be reviewed alongside the matching control code.
+# Pin the complete text, including headings, order and both non-amount rules.
+REVIEWED = {
+    "wire-v1.md": "69cb4841822c02ab5b3fd14a1b5359890c2bae30ccc33dc2b615b0826e4bea60",
+    "wire-v2.md": "c20e7c4b111d87c0068f7f54c85404f96b919fee54ad7474ec0df6e3602fb92f",
+}
+
+
+def reviewed_editions(folder: Path) -> tuple[Edition, ...]:
+    if {p.name for p in folder.glob("*.md")} != REVIEWED.keys():
+        raise ValueError("Missing or unreviewed policy file")
+    editions = []
+    for name, digest in REVIEWED.items():
+        path = folder / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Expected a local policy file")
+        with path.open("rb") as handle:
+            raw = handle.read(8193)
+        source = raw.replace(b"\r\n", b"\n")
+        if len(raw) > 8192 or sha256(source).hexdigest() != digest:
+            raise ValueError("Unreviewed wire handbook content")
+        editions.append(parse(source.decode("utf8")))
+    return tuple(editions)
+
+
+EDITIONS = reviewed_editions(Path(__file__).with_name("policies"))
 
 
 def effective_on(day: date) -> Edition | None:

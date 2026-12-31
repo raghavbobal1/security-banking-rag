@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 
 # Accept the plain and comma-grouped values shown in the demo, never a float.
@@ -40,6 +40,12 @@ class WireCase(BaseModel):
     def as_cents(cls, value: Decimal) -> Decimal:
         # Field validation has already rejected amounts with fractional cents.
         return value.quantize(Decimal("0.01"))
+
+    @model_validator(mode="after")
+    def consistent_verification(self) -> "WireCase":
+        if self.independently_verified and not self.instructions_changed:
+            raise ValueError("Verification requires a reported instruction change")
+        return self
 
     def with_amount(self, amount: str) -> "WireCase":
         """Validate an edit without changing the sample or bypassing validators."""

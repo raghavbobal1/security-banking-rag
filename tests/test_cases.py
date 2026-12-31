@@ -40,3 +40,7 @@ class WireTests(unittest.TestCase):
             for value in ("1", "false", 1, None):
                 with self.subTest(flag=flag, value=value), self.assertRaises(ValidationError):
                     WireCase(**{**CASES[0].model_dump(), flag: value})
+
+    def test_verification_requires_an_instruction_change(self):
+        with self.assertRaises(ValidationError):
+            WireCase(**{**CASES[0].model_dump(), "independently_verified": True})
