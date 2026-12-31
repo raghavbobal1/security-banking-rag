@@ -57,6 +57,14 @@ async function exercise(browser, width) {
   await fits()
   assert.deepEqual(errors, [])
   await page.screenshot({path:'screens/desk-'+width+'.png',fullPage:true})
+  await el('#timeline').click()
+  await el('[data-source="W01"]').press('Enter')
+  assert.ok(await el('#clause-W01 summary').evaluate(node=>node===document.activeElement))
+  assert.deepEqual(await el('.versions strong').allTextContents(),
+    ['Below threshold','Second reviewer required'])
+  assert.match(await el('.replay').innerText(), /CAD 10,000.00/)
+  assert.match(await el('.replay').innerText(), /not an approval/)
+  await fits()
   for (const [preset,limit,outcome] of [
     ['nov','15,000.00','Standard review'], ['dec','10,000.00','Second reviewer required']
   ]) {
@@ -64,7 +72,7 @@ async function exercise(browser, width) {
     assert.equal(await amount.inputValue(), '10,000.00')
     assert.equal(await el('.pair strong').last().innerText(), outcome)
     await el('summary').first().click()
-    assert.equal(await el('details[open] blockquote').innerText(),
+    assert.equal(await el('details[open] > blockquote').innerText(),
       'A wire of CAD '+limit+' or more requires a second authorized reviewer.')
     await fits()
     if (preset === 'nov') assert.match(await comparison.innerText(), /not an approval/)

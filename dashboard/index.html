@@ -24,7 +24,7 @@
 <div id="current" tabindex="-1">
 <section class="box bench">
 <div class="line"><div><div id="meta" class="kicker"></div><h2 id="title"></h2></div><button class="plain" id="reset">↺ Reset</button></div>
-<div id="compare" aria-live="polite"></div>
+<div id="compare" aria-live="polite" aria-atomic="true"></div>
 <form id="form">
 <div class="fields">
 <label>Amount (CAD)<input id="amount" aria-describedby="notice" required inputmode="decimal" maxlength="16" autocomplete="off"></label>
@@ -45,7 +45,7 @@
 </section>
 </div>
 </div>
-<footer>{{server_link}}Fictional cases and policies · Runs in your browser · No approvals or transfers</footer>
+<footer>{{server_link}}Deterministic offline checks · Fictional cases and policies · No model · No approvals or transfers</footer>
 </main>
 <script type="application/json" id="snapshot">{{snapshot}}</script>
 <script>{{review.js}}

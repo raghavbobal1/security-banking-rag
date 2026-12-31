@@ -52,6 +52,19 @@ function narrative(r) {
     'The amount is below CAD '+money(r.threshold)+'. Amount alone does not require a second reviewer. This is not an approval.')
   return lines.join(' ')
 }
+// Hold every input except the review date fixed, even on a changed wire.
+function replay(r) {
+  const rows = ['2026-11-30','2026-12-01'].map(date =>
+    run({date, amount:r.amount, changed:r.changed, conflict:r.conflict}))
+  return '<section class="replay" aria-label="W01 policy comparison">'+
+    '<h3>Same wire, two policies</h3><p>CAD '+money(r.amount)+
+    ' · Only the date changes. Other checks still apply.</p><div class="versions">'+
+    rows.map(row => '<article><b>'+day(row.date)+' · v'+row.version+'/W01</b>'+
+      '<strong>'+(row.findings[0].triggered?'Second reviewer required':'Below threshold')+
+      '</strong><blockquote>'+safe(row.findings[0].text)+'</blockquote>'+
+      '<p>Effective '+day(row.effective)+'</p></article>').join('')+
+    '</div><p>Below threshold means no second reviewer by amount alone. This is not an approval.</p></section>'
+}
 function card(title,r) {
   return '<div><div class="line"><b>'+title+'</b><span>v'+r.version+'</span></div>'+
     '<div class="number"><small>CAD</small> '+money(r.amount)+'</div>'+
@@ -66,7 +79,10 @@ function paint() {
   $('export').disabled = false
   $('compare').removeAttribute('data-pending')
   $('compare').innerHTML = '<div class="pair">'+card('Original',base)+card('Scenario',scenario)+'</div>'+
-    '<div class="reason">'+safe(narrative(scenario))+'</div>'
+    '<div class="reason">'+safe(narrative(scenario))+'</div>'+
+    '<div class="cite">'+scenario.findings.filter(f=>f.triggered || f.code==='W01').map(f=>
+      '<button type="button" data-source="'+f.code+'">View v'+scenario.version+'/'+f.code+' ↓</button>'
+    ).join('')+'</div>'
   details()
 }
 function details() {
@@ -81,9 +97,10 @@ function details() {
     ).reverse().join('')
   } else {
     $('details').innerHTML = scenario.findings.map(f =>
-      '<details><summary><span class="code">'+f.code+'</span>'+safe(f.title)+'<span class="state '+(f.triggered?'gold':'')+'">'+
+      '<details id="clause-'+f.code+'"><summary><span class="code">'+f.code+'</span>'+safe(f.title)+'<span class="state '+(f.triggered?'gold':'')+'">'+
       (f.triggered?'Triggered':'Clear')+'</span></summary><blockquote>'+safe(f.text)+'</blockquote>'+
-      '<p>Wire handbook v'+scenario.version+' · Effective '+day(scenario.effective)+'</p></details>'
+      '<p>Wire handbook v'+scenario.version+' · Effective '+day(scenario.effective)+'</p>'+
+      (f.code==='W01' ? replay(scenario) : '')+'</details>'
     ).join('')
   }
 }
@@ -108,6 +125,18 @@ function apply() {
   if (historyRows.length > 30) historyRows.splice(1,1)
   showHistory = false
   paint()
+}
+$('compare').onclick = event => {
+  const source = event.target.closest('[data-source]')
+  if (!source) return
+  if (showHistory) {
+    showHistory = false
+    details()
+  }
+  const clause = $('clause-'+source.dataset.source)
+  clause.open = true
+  clause.querySelector('summary').focus()
+  clause.scrollIntoView({block:'start'})
 }
 $('queue').onclick = event => {
   const button = event.target.closest('[data-id]')
