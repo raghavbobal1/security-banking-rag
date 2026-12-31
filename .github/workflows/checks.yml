@@ -33,6 +33,11 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8123/security-banking-rag/ >/dev/null
           node tests/browser.cjs
+          mkdir -p "$RUNNER_TEMP/offline"
+          cp /tmp/site/security-banking-rag/index.html "$RUNNER_TEMP/offline/Policy_Desk_Offline.html"
+          node tests/browser.cjs "$RUNNER_TEMP/offline/Policy_Desk_Offline.html"
+          python verify_export.py < "$RUNNER_TEMP/offline/WIRE-101-evidence.json"
+          sha256sum "$RUNNER_TEMP/offline/Policy_Desk_Offline.html"
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard-screens

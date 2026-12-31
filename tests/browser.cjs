@@ -1,15 +1,17 @@
 // Exercise the generated file at a repository subpath. No external traffic.
 const {chromium} = require('playwright-core')
 const assert = require('node:assert/strict')
-const url = 'http://127.0.0.1:8123/security-banking-rag/'
+const offline = process.argv[2]
+const url = offline ? require('node:url').pathToFileURL(offline).href : 'http://127.0.0.1:8123/security-banking-rag/'
 
 async function exercise(browser, width) {
   const page = await browser.newPage({viewport:{width, height:900}, timezoneId:'America/Toronto'})
   page.setDefaultTimeout(4000)
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
+  if (offline) await page.context().setOffline(true)
   await page.route('**/*', route => {
-    if (route.request().url().startsWith(url)) return route.continue()
+    if (route.request().url().split(/[?#]/)[0] === url) return route.continue()
     errors.push('Unexpected request')
     return route.abort()
   })
@@ -56,7 +58,7 @@ async function exercise(browser, width) {
   await el('#raise').click()
   await fits()
   assert.deepEqual(errors, [])
-  await page.screenshot({path:'screens/desk-'+width+'.png',fullPage:true})
+  if (!offline) await page.screenshot({path:'screens/desk-'+width+'.png',fullPage:true})
   await el('#timeline').click()
   await el('[data-source="W01"]').press('Enter')
   assert.ok(await el('#clause-W01 summary').evaluate(node=>node===document.activeElement))
@@ -65,6 +67,7 @@ async function exercise(browser, width) {
   assert.match(await el('.replay').innerText(), /CAD 10,000.00/)
   assert.match(await el('.replay').innerText(), /not an approval/)
   await fits()
+  if (!offline) await page.screenshot({path:'screens/replay-'+width+'.png',fullPage:true})
   for (const [preset,limit,outcome] of [
     ['nov','15,000.00','Standard review'], ['dec','10,000.00','Second reviewer required']
   ]) {
@@ -90,6 +93,11 @@ async function exercise(browser, width) {
   }
   const bytes = await download()
   assert.equal(bytes, await download())
+  if (offline && width === 390) {
+    const target = require('node:path').join(require('node:path').dirname(offline),
+                                              'WIRE-101-evidence.json')
+    require('node:fs').writeFileSync(target, bytes, {flag:'wx'})
+  }
   const report = JSON.parse(bytes)
   assert.equal(report.active, 2)
   assert.deepEqual(report.history.map(r=>r.version), [2,2,1,2])
@@ -102,7 +110,7 @@ async function exercise(browser, width) {
   assert.equal(await el('#timeline').innerText(), 'History (1)')
   assert.deepEqual(errors, [])
   await page.close()
-  console.log('Passed at '+width+'px')
+  console.log((offline ? 'Offline file' : 'HTTP subpath') + ' passed at '+width+'px')
 }
 
 async function main() {
