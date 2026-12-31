@@ -38,10 +38,32 @@ def explain(case: WireCase, day: date, question: str) -> Evidence:
     originals = {c.code: c for c in edition.clauses}
     applicable = {f.code: f for f in review.findings}
     items = []
+    seen = set()
+    if (result.status == "matched") != bool(result.matches):
+        raise PolicyUnavailable("Missing or unexpected search evidence")
     for match in result.matches:
         code = match.clause.code
-        if code in applicable:
-            if match.source != review.sources[code] or match.clause != originals.get(code):
-                raise PolicyUnavailable("Search and review citations disagree")
-            items.append(SupportedFinding(match, applicable[code]))
+        if (code in seen or code not in applicable or match.source != review.sources[code]
+                or match.clause != originals.get(code)):
+            raise PolicyUnavailable("Search and review citations disagree")
+        seen.add(code)
+        items.append(SupportedFinding(match, applicable[code]))
     return Evidence(review, result, tuple(items))
+
+
+def briefing(report: Evidence) -> dict:
+    """Compose a dated explanation from checked findings and verbatim excerpts."""
+    review = report.review
+    citations = []
+    lines = []
+    for item in report.items:
+        clause = item.match.clause
+        label = f"v{review.policy_version}/{clause.code}"
+        lines.append(f"{item.finding.reason} [{label}]")
+        citations.append(dict(label=label, source=item.match.source, text=clause.text,
+                              effective=review.policy_effective, triggered=item.finding.triggered))
+    return dict(mode="deterministic offline", status=report.result.status,
+                case_id=review.case_id, as_of=review.review_date, amount=str(review.amount),
+                currency=review.currency, citations=citations,
+                answer=" ".join(lines) + " This is not an approval." if lines else
+                "No supporting clause found in the fictional CAD handbook.")

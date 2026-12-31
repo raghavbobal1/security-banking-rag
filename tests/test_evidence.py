@@ -58,3 +58,12 @@ class EvidenceTests(unittest.TestCase):
                     current.model_copy(update={"matches": (bad_link,)})]:
             with patch("evidence.search", return_value=bad), self.assertRaises(PolicyUnavailable):
                 explain(CASES[1], day, "W01")
+
+    def test_inconsistent_search_results_are_rejected(self):
+        day = date(2026, 12, 1)
+        found = search("W01", day)
+        for edits in ({"status": "unsupported"}, {"matches": ()},
+                      {"matches": found.matches * 2}):
+            with patch("evidence.search", return_value=found.model_copy(update=edits)):
+                with self.assertRaises(PolicyUnavailable):
+                    explain(CASES[1], day, "W01")
