@@ -103,7 +103,7 @@ The Docker image serves FastAPI, the original search page and the interactive de
 ```sh
 docker build -t policy-desk .
 docker run --rm -d --name desk-test --read-only -p 127.0.0.1:8100:8100 -e PORT=8100 policy-desk
-curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8100/health
+curl -fsS --retry 5 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:8100/health
 python tests/smoke_server.py 8100
 docker stop desk-test
 ```
