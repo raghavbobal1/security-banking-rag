@@ -1,0 +1,32 @@
+name: Signed-out release check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/browser.cjs', '.github/workflows/public.yml']
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Check the public URL and verify its downloaded evidence
+        run: |
+          python -m pip install -r requirements.txt
+          npm install --prefix "$RUNNER_TEMP/qa" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node tests/browser.cjs --public
+          python verify_export.py < screens/public-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-walkthrough
+          path: screens/
+          retention-days: 7
