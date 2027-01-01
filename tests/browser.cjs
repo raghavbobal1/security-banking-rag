@@ -18,11 +18,18 @@ async function exercise(browser, width) {
     return route.abort()
   })
   if (live) {
+    const readme = require('node:fs').readFileSync('README.md','utf8')
+    assert.ok(readme.includes('[**Open Policy Desk**]('+url+')'), 'README demo link differs from tested URL')
     assert.deepEqual(await page.context().cookies(), [])
     const response = await page.goto(url, {waitUntil:'domcontentloaded'})
     console.log('Signed-out page', response.status(), page.url(), await page.title())
     assert.equal(response.status(), 200)
     assert.equal(page.url(), url)
+    const expected = require('node:child_process').execFileSync('python', ['-c',
+      'from build_dashboard import payload; import json; print(json.dumps(payload()))'])
+    const snapshot = JSON.parse(await page.locator('#snapshot').textContent())
+    assert.deepEqual(snapshot, JSON.parse(expected.toString()), 'Published policy snapshot is stale')
+    console.log('Published cases, clauses and review routes match the current export')
     assert.equal(await page.locator('#title').innerText(), 'Equipment invoice')
     assert.equal(await page.locator('#amount').inputValue(), '9,999.00')
   }

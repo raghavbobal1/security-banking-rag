@@ -1,6 +1,36 @@
 # Policy Desk
 
-Explore how a one-dollar change affects a fictional wire review. This Python and FastAPI simulator shows which checks fired, why they fired and the exact clause behind each finding.
+[**Open Policy Desk**](https://policy-desk-raghav.alkaliazalea512.chatgpt.site/) · [Browser checks](https://github.com/raghavbobal1/security-banking-rag/actions/workflows/public.yml) · [Tests and container](https://github.com/raghavbobal1/security-banking-rag/actions/workflows/checks.yml)
+
+What changes when a C$9,999 wire becomes C$10,000? Try the same payment under two fictional policies and inspect the exact rule behind each result. Every case is synthetic. The simulator cannot approve or send money.
+
+## 30-second walkthrough
+
+1. On **WIRE-101**, tap **CAD 10,000**. The extra dollar triggers a second reviewer. Open **View v2/W01** to read the clause.
+2. Keep the amount fixed. Tap **Nov 30 · v1** and then **Dec 1 · v2**. The threshold drops from C$15,000 to C$10,000. Standard review on Nov 30 grants no approval.
+3. Open **History** and restore a run. Tap **Export evidence** to save the inputs, findings and sources. **Reset** returns to the original wire.
+
+For a different outcome, reset and select **Changed beneficiary instructions**, then **Run checks**. Verification is required even below the threshold. Self-review blocks the case regardless of amount.
+
+## How it works
+
+The public demo and the downloadable HTML run in the browser without a login, backend, model or live policy search. Run FastAPI locally for ranked handbook search, the original wire editor and the optional local explanation experiment.
+
+```mermaid
+flowchart TD
+  A["Reviewed Markdown editions"] --> B["Validate dates, text and limits"]
+  B --> C["Python Decimal controls"]
+  B --> D["Dated clause search"]
+  C --> E["Export routes and clauses"]
+  E --> F["Browser comparison in cents"]
+  F --> G["JSON history"]
+  G --> H["Replay in Python"]
+  C --> H
+  C --> I["FastAPI evidence view"]
+  D --> I
+```
+
+[Controls](controls.py) determine the outcome before [search](retrieval.py) runs. The [exporter](build_dashboard.py) evaluates every combination of the three checks per edition. A [parity test](tests/test_dashboard.py) compares browser results with Python on 72 inputs, including one cent below both limits.
 
 ## Run Policy Desk
 
@@ -31,7 +61,7 @@ Open the [local subpath](http://127.0.0.1:8123/security-banking-rag/) or the fil
 
 Choose **Export evidence** twice without changing the review to get identical JSON. The file contains the original and up to 29 runs, the selected index, fictional dates, inputs in cents, outcomes and clause text. To check a download, run `python verify_export.py < WIRE-101-evidence.json`. This replays every record with the Python rules and checks consistency. It cannot authenticate the file’s author.
 
-## Try a review in 30 seconds
+## Original server workflow
 
 1. Open [WIRE-101](http://127.0.0.1:8000/?case_id=WIRE-101) at CAD 9,999. Select **Try CAD 10,000.00** to trigger a second reviewer.
 2. Open **Read policy W01** to verify the amount rule. Reset the wire or enter 9,999.99 to check the cent boundary.
@@ -110,4 +140,6 @@ docker stop desk-test
 
 For file testing, copy the built index.html to Policy_Desk_Offline.html in an empty temporary folder. With playwright-core 1.56.1 available and CHROME_BIN set to Chrome, run `node tests/browser.cjs /path/to/Policy_Desk_Offline.html`. Chrome goes offline before opening the file. The test writes WIRE-101-evidence.json alongside it and refuses to overwrite a previous download. From the repository run `python verify_export.py < /path/to/WIRE-101-evidence.json`.
 
-For static hosting, serve only the generated index.html at the project subpath. It contains no server search, model or network dependency. CI runs local checks only and has read-only repository permissions.
+For static hosting, serve only the generated index.html at the project subpath. It contains no server search, model or network dependency. The [package workflow](.github/workflows/static.yml) archives Policy_Desk_Offline.html and skips Pages deployment unless Pages is configured for Actions. The public demo uses a separate static host. Updating main does not update that host automatically.
+
+After uploading the new HTML, run the [release check](.github/workflows/public.yml) manually or use `node tests/browser.cjs --public` with the same browser setup. It verifies the README link, checks the published cases and policy snapshot against the current build, exercises the phone workflow in a fresh context and replays downloaded evidence.
