@@ -64,3 +64,11 @@ class ScopeTests(unittest.TestCase):
         with self.assertRaises(NoEdition):
             search("cutoff", date(2025, 11, 30))
         self.assertEqual(search("C$10k cutoff", date(2026, 11, 30)).version, 1)
+
+    def test_unknown_currency_words_cannot_disappear_during_tokenization(self):
+        for q in ["美元 cutoff", "руб limit", "ＵＳＤ second reviewer", "यूएसडी threshold"]:
+            with self.subTest(q=q):
+                result = self.lookup(q)
+                self.assertEqual(result.status, "unsupported")
+                self.assertEqual(result.matches, ())
+        self.assertEqual(self.lookup("“C$10,000” — second reviewer?").status, "matched")

@@ -75,13 +75,13 @@ The date selects the rule set. The simulator evaluates the wire before looking u
 
 ### Reproduce the search checks
 
-Run `python evaluate_search.py` in the same environment as the server. The [regression set](evaluate_search.py) contains 24 hand-written prompts, each evaluated on both sides of the policy change. The test suite runs these checks on every push.
+Run `python evaluate_search.py` in the same environment as the server. The [regression set](evaluate_search.py) contains 28 hand-written prompts, each evaluated on both sides of the policy change. The test suite runs these checks on every push.
 
-| Check | Local result on Dec 29, 2026 |
+| Check | Local result on Jan 1, 2027 |
 | --- | ---: |
 | Expected first clause and edition | 30/30 |
 | Entire ranked list in expected order | 30/30 |
-| No citation for unsupported or ambiguous questions | 18/18 |
+| No citation for unsupported or ambiguous questions | 26/26 |
 | Returned citations matching the expected edition, source path and text | 36/36 |
 
 These counts describe a small public regression set. They do not estimate accuracy on unseen questions. Some questions target two clauses, so the citation count exceeds the number of supported cases.

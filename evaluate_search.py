@@ -32,6 +32,10 @@ EXAMPLES = (
     ("Reviewer", ()),
     ("W99", ()),
     ("Mortgage change", ()),
+    ("美元 cutoff", ()),
+    ("руб limit", ()),
+    ("ＵＳＤ second reviewer", ()),
+    ("€10,000 threshold", ()),
 )
 # Keep expected editions independent from the runtime selector.
 DATES = ((date(2026, 11, 30), 1), (date(2026, 12, 1), 2))

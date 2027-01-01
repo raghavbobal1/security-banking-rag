@@ -112,7 +112,11 @@ def search(query: str, as_of: date, limit: int = 3) -> SearchResult:
 
     matches = ()
     status = "unsupported"
-    if (not terms(normalized) - vocabulary
+    # The index is English-only. Dropping letters outside its alphabet can
+    # turn an unsupported currency question into a plausible CAD match.
+    unknown_script = any(not c.isascii() and unicodedata.category(c)[0] in "LMNC"
+                         for c in normalized)
+    if (not unknown_script and not terms(normalized) - vocabulary
             and not any(unicodedata.category(c) == "Sc" for c in normalized)):
         matches = rank(edition, normalized)[:limit]
         status = "matched" if matches else "no_match"
