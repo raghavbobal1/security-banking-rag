@@ -18,6 +18,7 @@
 <div class="layout">
 <aside class="box">
 <div class="line"><h2>Case queue</h2><span class="counter" id="count"></span></div>
+<p class="scope">Public samples · Fictional cases only</p>
 <div class="filters"><button id="all" aria-pressed="true">All wires</button><button id="flagged" aria-pressed="false">Flagged</button></div>
 <nav aria-label="Select a wire" id="queue"></nav>
 </aside>
@@ -40,7 +41,23 @@
 <div class="shortcuts"><b>Try it</b><button id="raise">CAD 10,000</button><button id="nov">Nov 30 · v1</button><button id="dec">Dec 1 · v2</button></div>
 </section>
 <section class="box lower">
-<div class="tabs"><button id="sources" aria-pressed="true">Policy evidence</button><button id="timeline" aria-pressed="false">History</button></div>
+<div class="tabs"><button id="sources" aria-pressed="true">Policy evidence</button><button id="searchTab" aria-pressed="false">Search</button><button id="timeline" aria-pressed="false">History</button></div>
+<section id="lookupPanel" aria-label="Local policy search" hidden>
+  <form id="lookupForm" role="search" autocomplete="off">
+    <label for="question">Search the fictional CAD handbook</label>
+    <p id="context"></p>
+    <div class="queryRow">
+      <input id="question" type="search" maxlength="180" aria-describedby="context privacy" placeholder="When is dual review required?" required>
+      <button id="find" type="submit">Find clause</button>
+    </div>
+    <p id="privacy">Local keyword search. Use fictional inputs only. Questions stay out of history and exports.</p>
+    <div id="examples" class="cite">
+      <button type="button">Second reviewer</button><button type="button">Changed instructions</button>
+      <button type="button">Self-review</button><button type="button">USD cutoff</button>
+    </div>
+  </form>
+  <div id="answer" role="status" aria-atomic="true"></div>
+</section>
 <div id="details"></div>
 </section>
 </div>
@@ -49,6 +66,7 @@
 </main>
 <script type="application/json" id="snapshot">{{snapshot}}</script>
 <script>{{review.js}}
+{{lookup.js}}
 {{desk.js}}</script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id)
-const {cases, editions} = JSON.parse($('snapshot').textContent)
+const {cases, editions, search: index} = JSON.parse($('snapshot').textContent)
 const money = n => (n / 100).toLocaleString('en-CA', {minimumFractionDigits:2, maximumFractionDigits:2})
 const day = d => new Date(d).toLocaleDateString('en-CA', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 const safe = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -7,8 +7,9 @@ const run = draft => check(editions, draft)
 const original = c => run({date:c.review_date, amount:cents(c.amount),
   changed:c.instructions_changed, conflict:c.creator === c.reviewer})
 const flagged = r => r.findings.some(f => f.triggered)
-let selected, base, scenario, historyRows, onlyFlags = false, showHistory = false
+let selected, base, scenario, historyRows, onlyFlags = false, view = 'sources'
 
+let activity = []
 function drawQueue() {
   const rows = cases.filter(c => !onlyFlags || flagged(original(c)))
   $('all').setAttribute('aria-pressed', !onlyFlags)
@@ -31,7 +32,8 @@ function select(c) {
   selected = c
   base = scenario = original(c)
   historyRows = [base]
-  showHistory = false
+  activity = []
+  view = 'sources'
   $('meta').textContent = c.case_id+'  /  CAD wire'
   $('title').textContent = c.purpose
   if ($('server')) $('server').href = '/?case_id='+encodeURIComponent(c.case_id)
@@ -76,25 +78,55 @@ function paint() {
   $('changed').checked = scenario.changed
   $('conflict').checked = scenario.conflict
   $('notice').textContent = ''
+  clearLookup()
+  $('searchTab').disabled = false
   $('export').disabled = false
   $('compare').removeAttribute('data-pending')
   $('compare').innerHTML = '<div class="pair">'+card('Original',base)+card('Scenario',scenario)+'</div>'+
     '<div class="reason">'+safe(narrative(scenario))+'</div>'+
     '<div class="cite">'+scenario.findings.filter(f=>f.triggered || f.code==='W01').map(f=>
       '<button type="button" data-source="'+f.code+'">View v'+scenario.version+'/'+f.code+' ↓</button>'
-    ).join('')+'</div>'
+    ).join('')+'</div>'+
+    '<div class="next"><span><b>Next step</b> · '+nextStep(scenario)+'</span>'+
+    '<button type="button" class="plain" id="ask">Search policy ↓</button></div>'
   details()
 }
+function nextStep(r) {
+  if (r.conflict) return 'Assign a different reviewer first.'
+  if (r.changed) return 'Verify independently, then restart review.'
+  if (r.findings[0].triggered) return 'Route to a second authorized reviewer.'
+  return 'Continue standard review. No approval granted.'
+}
+function clearLookup() {
+  $('question').value = ''
+  $('answer').replaceChildren()
+}
+function switchView(name) {
+  view = name
+  details()
+  if (view === 'searchTab') $('question').focus()
+}
 function details() {
-  $('sources').setAttribute('aria-pressed',!showHistory)
-  $('timeline').setAttribute('aria-pressed',showHistory)
+  for (const id of ['sources','timeline','searchTab'])
+    $(id).setAttribute('aria-pressed', id === view)
   $('timeline').textContent = 'History ('+historyRows.length+')'
-  if (showHistory) {
+  $('lookupPanel').hidden = view !== 'searchTab'
+  $('details').hidden = view === 'searchTab'
+  if (view === 'searchTab') {
+    $('context').textContent = selected.case_id+' · '+day(scenario.date)+' · v'+scenario.version+
+      ' · Results explain the checked case. They cannot change it.'
+    $('details').replaceChildren()
+    return
+  }
+  if (view === 'timeline') {
     $('details').innerHTML = '<p>Choose a run to replay it. Switching cases or resetting clears this history. Only the original and last 29 runs are kept.</p>' + historyRows.map((r,i) =>
       '<button class="past" data-step="'+i+'" aria-current="'+(scenario===r)+'"><span>'+
       (i ? 'v'+r.version : 'Original')+' · '+day(r.date)+' · CAD '+money(r.amount)+
       (r.changed?' · Changed instructions':'')+(r.conflict?' · Self-review':'')+'</span><b>'+safe(r.outcome)+' ↗</b></button>'
-    ).reverse().join('')
+    ).reverse().join('') + (activity.length ?
+      '<section class="activity"><b>Policy lookups · Last 10 for this case</b><ol>'+
+      activity.map(a=>'<li>'+day(a.date)+' · v'+a.version+' · '+safe(a.result)+'</li>').join('')+
+      '</ol>Reset or switch cases to clear. No question text saved.</section>' : '')
   } else {
     $('details').innerHTML = scenario.findings.map(f =>
       '<details id="clause-'+f.code+'"><summary><span class="code">'+f.code+'</span>'+safe(f.title)+'<span class="state '+(f.triggered?'gold':'')+'">'+
@@ -105,6 +137,10 @@ function details() {
   }
 }
 function pending(message) {
+  clearLookup()
+  $('searchTab').disabled = true
+  $('ask').disabled = true
+  if (view === 'searchTab') switchView('sources')
   $('export').disabled = true
   $('notice').textContent = message
   $('compare').setAttribute('data-pending','')
@@ -123,20 +159,63 @@ function apply() {
   scenario = run({amount,date,changed:$('changed').checked,conflict:$('conflict').checked})
   historyRows.push(scenario)
   if (historyRows.length > 30) historyRows.splice(1,1)
-  showHistory = false
+  view = 'sources'
   paint()
 }
-$('compare').onclick = event => {
-  const source = event.target.closest('[data-source]')
-  if (!source) return
-  if (showHistory) {
-    showHistory = false
-    details()
-  }
-  const clause = $('clause-'+source.dataset.source)
+function openClause(code) {
+  if (view !== 'sources') switchView('sources')
+  const clause = $('clause-'+code)
   clause.open = true
   clause.querySelector('summary').focus()
   clause.scrollIntoView({block:'start'})
+}
+$('compare').onclick = event => {
+  if (event.target.id === 'ask') switchView('searchTab')
+  const source = event.target.closest('[data-source]')
+  if (source) openClause(source.dataset.source)
+}
+const feedback = {
+  invalid: 'Enter a policy question of up to 180 characters.',
+  read_only: 'Read only. This simulator cannot approve or send a wire.',
+  case_reference: 'Select a case in the queue. Search only reads handbook clauses.',
+  unsupported: 'No supporting clause. This handbook only covers the three fictional CAD controls.',
+  no_match: 'No unique match. Try a clause code or choose a topic above.',
+  missing: 'Evidence unavailable. Check the policy edition before continuing.'
+}
+function findPolicy() {
+  if (view !== 'searchTab' || $('export').disabled) return
+  const result = lookup(index, scenario, $('question').value)
+  const message = feedback[result.status]
+  const answer = $('answer')
+  answer.replaceChildren()
+  activity.unshift({date:scenario.date, version:scenario.version,
+    result:message || result.hits.map(h=>h.code).join(', ')})
+  activity.length = Math.min(10, activity.length)
+  if (message) {
+    const note = document.createElement('p')
+    note.textContent = message + ' Review unchanged. ' + nextStep(scenario)
+    answer.append(note)
+    return
+  }
+  for (const hit of result.hits) {
+    const f = scenario.findings.find(c=>c.code===hit.code)
+    const row = document.createElement('article')
+    row.innerHTML = '<strong>v'+scenario.version+'/'+f.code+' · '+safe(f.title)+'</strong>'+
+      '<p>Effective '+day(scenario.effective)+' · '+(f.triggered?'Triggered':'Not triggered')+
+      ' on this scenario</p><blockquote>'+safe(f.text)+'</blockquote>'+
+      '<button class="plain">Open '+f.code+' evidence ↓</button>'
+    row.querySelector('button').onclick = () => openClause(f.code)
+    answer.append(row)
+  }
+}
+$('lookupForm').onsubmit = event => { event.preventDefault(); findPolicy() }
+$('question').oninput = () => $('answer').replaceChildren()
+$('examples').onclick = event => {
+  const topic = event.target.closest('button')
+  if (topic) {
+    $('question').value = topic.textContent
+    findPolicy()
+  }
 }
 $('queue').onclick = event => {
   const button = event.target.closest('[data-id]')
@@ -153,13 +232,12 @@ $('form').onsubmit = event => {event.preventDefault(); apply()}
 $('raise').onclick = () => {$('amount').value='10000'; apply()}
 $('nov').onclick = () => {$('date').value='2026-11-30'; apply()}
 $('dec').onclick = () => {$('date').value='2026-12-01'; apply()}
-$('timeline').onclick = () => {showHistory=true; details()}
-$('sources').onclick = () => {showHistory=false; details()}
+for (const id of ['sources','timeline','searchTab']) $(id).onclick = () => switchView(id)
 $('details').onclick = event => {
   const step = event.target.closest('[data-step]')
   if (!step) return
   scenario = historyRows[Number(step.dataset.step)]
-  showHistory = false
+  view = 'sources'
   paint()
   $('current').focus()
 }

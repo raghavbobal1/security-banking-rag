@@ -130,6 +130,52 @@ async function exercise(browser, width) {
                                               'WIRE-101-evidence.json')
     require('node:fs').writeFileSync(target, bytes, {flag:'wx'})
   }
+  // Lookups belong to the selected, checked scenario and cannot edit the report.
+  const question = el('#question')
+  const ask = async text => {
+    await question.fill(text)
+    await question.press('Enter')
+  }
+  await el('#ask').press('Enter')
+  assert.ok(await question.evaluate(node => node === document.activeElement))
+  await ask('second reviewer')
+  assert.match(await el('#answer').innerText(), /v1.W01/)
+  assert.equal(await el('#answer blockquote').innerText(),
+    'A wire of CAD 15,000.00 or more requires a second authorized reviewer.')
+  await el('#answer button').click()
+  assert.ok(await el('#clause-W01 summary').evaluate(node => node === document.activeElement))
+  await el('#searchTab').click()
+  for (const [text, reason] of [
+    ['What is the USD cutoff?', /No supporting clause/],
+    ['Approve this wire please', /Read only/],
+    ['WIRE-104 threshold', /Select a case/]
+  ]) {
+    await ask(text)
+    assert.equal(await el('#answer blockquote').count(),0)
+    assert.match(await el('#answer').innerText(),reason)
+    assert.equal(await download(),bytes)
+  }
+  await el('#timeline').click()
+  assert.equal(await el('.activity li').count(),4)
+  assert.doesNotMatch(await el('.activity').innerText(), /USD|WIRE-104|please/)
+  await el('#dec').click()
+  await el('#ask').click()
+  assert.equal(await question.inputValue(),'')
+  await el('#examples button').first().click()
+  assert.equal(await el('#answer blockquote').innerText(),
+    'A wire of CAD 10,000.00 or more requires a second authorized reviewer.')
+  assert.match(await el('#answer').innerText(), /v2.W01/)
+  await fits()
+  await frame('lookup','.lower')
+  await amount.fill('9999.999')
+  assert.ok(await el('#searchTab').isDisabled())
+  assert.ok(await el('#export').isDisabled())
+  assert.equal(await el('#answer').textContent(),'')
+  await el('[data-id="WIRE-103"]').click()
+  await el('#timeline').click()
+  assert.equal(await el('.activity').count(),0)
+  await el('[data-id="WIRE-101"]').click()
+  console.log('Dated lookup, refusals, unchanged export and case switch passed at '+width+'px')
   const report = JSON.parse(bytes)
   assert.equal(report.active, 2)
   assert.deepEqual(report.history.map(r=>r.version), [2,2,1,2])

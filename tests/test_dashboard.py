@@ -73,3 +73,38 @@ console.log(JSON.stringify(results))
                                 input=json.dumps({**payload(), "examples": examples}),
                                 text=True, timeout=10)
         self.assertEqual(json.loads(result.stdout), expected)
+
+    @skipUnless(shutil.which("node"), "Install Node 20+ to run lookup parity checks")
+    def test_browser_ranking_matches_dated_server_results(self):
+        from evaluate_search import DATES, EXAMPLES
+        from retrieval import search
+
+        examples = []
+        for day, version in DATES:
+            for question, codes in EXAMPLES:
+                hits = search(question, day).matches
+                self.assertEqual(tuple(h.clause.code for h in hits), codes)
+                examples.append(dict(day=day.isoformat(), version=version, question=question,
+                                     expected=[dict(code=h.clause.code, score=h.score) for h in hits]))
+        js = "\n".join((BASE / name).read_text() for name in ("review.js", "lookup.js")) + """
+const assert = require("node:assert/strict")
+const {editions, search, examples} = JSON.parse(require("fs").readFileSync(0, "utf8"))
+for (const {day,version,question,expected} of examples) {
+  const wire = check(editions, {date:day,amount:1000000,changed:false,conflict:false})
+  const before = JSON.stringify(wire)
+  const result = lookup(search,wire,question)
+  assert.equal(wire.version,version)
+  assert.deepEqual(result.hits,expected,question)
+  assert.equal(JSON.stringify(wire),before)
+}
+const wire = check(editions, {date:'2026-12-01',amount:1000000,changed:false,conflict:false})
+for (const [question,status] of [
+  ['approve this wire','read_only'], ['WIRE-104 cutoff','case_reference'],
+  ['<script>threshold</script>','unsupported'], ['x'.repeat(181),'invalid'],
+  ['Reviewer','no_match'], ['USD cutoff','unsupported']
+]) assert.deepEqual(lookup(search,wire,question),{status,hits:[]})
+wire.findings.pop()
+assert.deepEqual(lookup(search,wire,'W01'),{status:'missing',hits:[]})
+"""
+        subprocess.run(["node", "-e", js], text=True, check=True,
+                       input=json.dumps({**payload(), "examples": examples}))

@@ -14,7 +14,14 @@ For a different outcome, reset and select **Changed beneficiary instructions**, 
 
 ## How it works
 
-The public demo and the downloadable HTML run in the browser without a login, backend, model or live policy search. Run FastAPI locally for ranked handbook search, the original wire editor and the optional local explanation experiment.
+The public demo and the standalone HTML run entirely in your browser. Select **Search policy** and compare **Second reviewer** with **USD cutoff**. Results quote the handbook edition for the last checked scenario. Unsupported questions return no citation. Run FastAPI locally for the original wire editor, search API and optional explanation experiment.
+
+### What a reviewer can verify
+
+- The browser searches a bundled keyword index. It makes no model calls or live policy requests. The three controls determine the result before lookup. Changing the draft clears search results and disables lookup and export until you run the checks.
+- Try “Approve this wire” or “WIRE-104 threshold” on WIRE-101. The first gives a read-only explanation and the second directs you to the queue. No lookup can change cases or execute an action. There is no payment interface behind the text field.
+- **History** keeps up to ten lookup results in memory for the selected case. It records the date, edition and clause codes or refusal reason. Raw questions stay out of history and JSON. Reset or change cases to clear the session.
+- All four synthetic cases are public and included in the file. Case selection is a navigation feature. A private system would need server-side access checks per record and a protected audit log. Never load real customer records into this demo.
 
 ```mermaid
 flowchart TD
@@ -24,6 +31,7 @@ flowchart TD
   C --> E["Export routes and clauses"]
   E --> F["Browser comparison in cents"]
   F --> G["JSON history"]
+  F --> J["Local clause lookup for checked wire"]
   G --> H["Replay in Python"]
   C --> H
   C --> I["FastAPI evidence view"]
@@ -105,7 +113,7 @@ The date selects the rule set. The simulator evaluates the wire before looking u
 
 ### Reproduce the search checks
 
-Run `python evaluate_search.py` in the same environment as the server. The [regression set](evaluate_search.py) contains 28 hand-written prompts, each evaluated on both sides of the policy change. The test suite runs these checks on every push.
+Run `python evaluate_search.py` in the same environment as the server. The [regression set](evaluate_search.py) contains 28 hand-written prompts, each evaluated on both sides of the policy change. On every push, tests check the expected results and compare the browser’s ranked clause codes and scores with Python on all 56 examples.
 
 | Check | Local result on Jan 1, 2027 |
 | --- | ---: |
