@@ -1,0 +1,65 @@
+name: Static demo
+on:
+  push:
+    branches: [main]
+    paths: ['dashboard/**', 'policies/**', '*.py', 'requirements.txt', '.github/workflows/static.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: static-demo
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests
+          python build_dashboard.py site/index.html
+          cp site/index.html Policy_Desk_Offline.html
+          sha256sum Policy_Desk_Offline.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Policy-Desk-Offline
+          path: Policy_Desk_Offline.html
+      - name: Check Pages publishing source
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type) && [ "$source" = workflow ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Pages workflow hosting unavailable. Only the offline artifact is ready."
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.enabled == 'true'
+        with:
+          path: site
+  publish:
+    needs: package
+    if: needs.package.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
