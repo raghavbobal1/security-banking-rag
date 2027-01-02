@@ -1,9 +1,16 @@
-// Local subpath and offline checks stay isolated. --public opens the release in a clean profile.
 const {chromium} = require('playwright-core')
 const assert = require('node:assert/strict')
-const live = process.argv[2] === '--public'
-const offline = !live && process.argv[2]
-const url = live ? 'https://policy-desk-raghav.alkaliazalea512.chatgpt.site/' : offline ? require('node:url').pathToFileURL(offline).href : 'http://127.0.0.1:8123/security-banking-rag/'
+const target = process.argv[2]
+const live = target === '--public'
+const offline = !live && target
+
+function demoUrl() {
+  if (live) return 'https://raghavbobal.com/policy-desk/'
+  if (offline) return require('node:url').pathToFileURL(offline).href
+  return 'http://127.0.0.1:8123/security-banking-rag/'
+}
+
+const url = demoUrl()
 
 async function exercise(browser, width) {
   const page = await browser.newPage({viewport:{width, height:844}, deviceScaleFactor:width===390?2:1,
