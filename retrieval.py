@@ -1,4 +1,4 @@
-"""Offline lexical retrieval over a single, already selected handbook edition."""
+"""Search one edition of the wire handbook."""
 
 import re
 import unicodedata
@@ -20,8 +20,7 @@ class Match(BaseModel):
     source: str
 
 
-# Normalize a small reviewed vocabulary. Numbers in a question are scenario
-# inputs, never evidence of which edition or threshold applies.
+# Map everyday wording to the terms in the handbook.
 ALIASES = {
     "threshold": "second", "cutoff": "second", "limit": "second",
     "dual": "second", "two": "second", "2nd": "second", "additional": "second",
@@ -69,8 +68,7 @@ def rank(edition: Edition, query: str) -> tuple[Match, ...]:
     return tuple(sorted(matches, key=lambda match: (-match.score, match.clause.code)))
 
 
-# Conservative scope for a three-clause corpus. A partially familiar phrase
-# (e.g. "USD second reviewer cutoff") must not silently become a CAD query.
+# "USD second reviewer cutoff" shares terms with W01 but asks about another currency.
 CONTEXT = set("""
 about above acting after allowed am amount amounts another apply approval approve
 approved are at authorized be below both by canadian case check checks could day

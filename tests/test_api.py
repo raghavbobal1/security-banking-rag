@@ -176,6 +176,15 @@ class ApiTests(IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(url + query)).status_code, 422)
         self.assertEqual((await self.client.get(url + "q=creator&as_of=2025-12-31")).status_code, 404)
 
+    async def test_evidence_rejects_conflicting_inputs(self):
+        query = "case_id=WIRE-101&as_of=2026-12-01&q=W01&amount=9999"
+        for path in ("/evidence", "/api/explanation"):
+            for extra in ("amount=10000", "case_id=WIRE-102", "as_of=2026-11-30", "q=W03"):
+                with self.subTest(path=path, extra=extra):
+                    response = await self.client.get(f"{path}?{query}&{extra}")
+                    self.assertEqual(response.status_code, 422)
+                    self.assertNotIn("Second reviewer required", response.text)
+
     async def test_evidence_walkthrough_from_edited_wire(self):
         import html
         import re

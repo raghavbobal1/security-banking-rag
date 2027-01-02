@@ -10,8 +10,7 @@ from pydantic import BaseModel, ConfigDict, computed_field
 from cases import WireCase
 from handbook import Edition, effective_on
 
-# A new policy edition needs an explicit code review. Retrieved documents and
-# generated text have no authority to change these limits.
+# Editing the handbook alone must never change the wire limit.
 LIMITS = {
     1: (date(2026, 1, 1), Decimal("15000.00")),
     2: (date(2026, 12, 1), Decimal("10000.00")),
@@ -120,7 +119,7 @@ def evaluate(case: WireCase) -> Review:
     instructions = check_instructions(case)
     reviewer = check_reviewer(case)
 
-    # Pick one next step for the queue without discarding concurrent findings.
+    # The queue shows one next step. The evidence keeps all three checks.
     if reviewer.triggered:
         outcome = Outcome.BLOCK_SELF_REVIEW
     elif instructions.triggered:
